@@ -29,7 +29,7 @@ trap 'rm -rf "$STAGE_ROOT"' EXIT
 STAGE_DIR="${STAGE_ROOT}/${PREFIX}"
 mkdir -p "$STAGE_DIR/scripts" "$STAGE_DIR/docs"
 
-for dir in core profiles integrations templates; do
+for dir in core profiles integrations templates assets rules skills agents hooks; do
   if [[ ! -d "$REPO_ROOT/$dir" ]]; then
     echo "Error: required directory '$dir' is missing." >&2
     exit 1
@@ -43,7 +43,7 @@ for doc in architecture.md customization.md profile-selection.md; do
   fi
 done
 
-for script_file in validate_profiles.py test_validate_profiles.py check_integrations_and_templates.py test_check_integrations_and_templates.py; do
+for script_file in validate_profiles.py test_validate_profiles.py check_integrations_and_templates.py test_check_integrations_and_templates.py validate_plugin.py test_validate_plugin.py test_hooks.py; do
   if [[ ! -f "$REPO_ROOT/scripts/$script_file" ]]; then
     echo "Error: required script '$script_file' is missing." >&2
     exit 1
@@ -51,7 +51,7 @@ for script_file in validate_profiles.py test_validate_profiles.py check_integrat
   cp "$REPO_ROOT/scripts/$script_file" "$STAGE_DIR/scripts/$script_file"
 done
 
-for root_file in README.md CHANGELOG.md CONTRIBUTING.md LICENSE VERSION; do
+for root_file in README.md CHANGELOG.md CONTRIBUTING.md LICENSE VERSION plugin.json hooks.json; do
   if [[ ! -f "$REPO_ROOT/$root_file" ]]; then
     echo "Error: required file '$root_file' is missing." >&2
     exit 1
@@ -99,6 +99,13 @@ expected_entries = [
     f"{prefix}/CONTRIBUTING.md",
     f"{prefix}/LICENSE",
     f"{prefix}/VERSION",
+    f"{prefix}/plugin.json",
+    f"{prefix}/hooks.json",
+    f"{prefix}/assets/logo.svg",
+    f"{prefix}/rules/AGENTS.md",
+    f"{prefix}/skills/standards-detect-stack/SKILL.md",
+    f"{prefix}/agents/standards-backend-architect.md",
+    f"{prefix}/hooks/session_start.py",
     f"{prefix}/core/ENGINEERING.md",
     f"{prefix}/core/PERSONAS.md",
     f"{prefix}/core/WORKFLOW.md",
@@ -112,6 +119,7 @@ expected_entries = [
     f"{prefix}/docs/architecture.md",
     f"{prefix}/scripts/validate_profiles.py",
     f"{prefix}/scripts/check_integrations_and_templates.py",
+    f"{prefix}/scripts/validate_plugin.py",
 ]
 forbidden_substrings = (".DS_Store", "__pycache__", ".pyc", ".git/", ".agents/", "graphify-out/")
 

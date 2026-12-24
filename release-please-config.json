@@ -11,7 +11,12 @@
         "core/ENGINEERING.md",
         "core/PERSONAS.md",
         "core/WORKFLOW.md",
-        "core/QUALITY-GATES.md"
+        "core/QUALITY-GATES.md",
+        {
+          "type": "json",
+          "path": "plugin.json",
+          "jsonpath": "$.version"
+        }
       ]
     }
   }

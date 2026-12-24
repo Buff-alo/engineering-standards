@@ -1,0 +1,21 @@
+{
+  "name": "engineering-standards",
+  "displayName": "Engineering Standards",
+  "version": "1.0.0",
+  "description": "Modular engineering standards, stack-aware profile loading, persona subagents, workflow skills, and guarded lifecycle hooks for AI-assisted software development.",
+  "author": {
+    "name": "Buff-alo",
+    "url": "https://github.com/Buff-alo"
+  },
+  "homepage": "https://github.com/Buff-alo/engineering-standards",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Buff-alo/engineering-standards"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Detect this repository's stack and load the matching engineering standards profiles",
+    "Review my current changes against the repository's quality gates and security invariants",
+    "Create a project-profile.md tailored to this repository's versions and commands"
+  ]
+}

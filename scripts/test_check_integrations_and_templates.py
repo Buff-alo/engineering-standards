@@ -48,7 +48,8 @@ def build_valid_integration_fixture(root: Path) -> None:
 
     (root / "scripts").mkdir(parents=True, exist_ok=True)
     (root / "scripts/package_release.sh").write_text(
-        "core profiles integrations templates README.md CHANGELOG.md CONTRIBUTING.md LICENSE VERSION\n",
+        "core profiles integrations templates assets rules skills agents hooks "
+        "README.md CHANGELOG.md CONTRIBUTING.md LICENSE VERSION plugin.json hooks.json\n",
         encoding="utf-8",
     )
 

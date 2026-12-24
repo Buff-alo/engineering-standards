@@ -13,8 +13,9 @@ Instead of scattering duplicated prompt instructions across individual tools, `e
 | **Core** (`core/`) | Tool-agnostic principles, personas, workflows, quality gates | `ENGINEERING.md`, `PERSONAS.md`, `WORKFLOW.md`, `QUALITY-GATES.md` |
 | **Profiles** (`profiles/`) | Stack-specific architecture, security, concurrency, and testing rules | `backend/python-backend.md`, `frontend/nextjs.md`, `systems/rust.md` |
 | **Integrations** (`integrations/`) | Thin adapters mapping core + profiles to specific AI tools | `gemini/`, `claude/`, `codex/` |
+| **Antigravity Plugin** (`plugin.json`, `rules/`, `skills/`, `agents/`, `hooks/`) | Native zero-duplication plugin overlay for Google Antigravity | `rules/AGENTS.md`, `skills/standards-*`, `agents/standards-*`, `hooks.json` |
 | **Templates** (`templates/`) | Copy-ready starter files for target repositories | `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `project-profile.md` |
-| **Validation** (`scripts/`) | Structural repository checks, integration/template checks, and release packaging | `validate_profiles.py`, `check_integrations_and_templates.py` |
+| **Validation** (`scripts/`) | Structural repository checks, integration/template checks, plugin validation, and release packaging | `validate_profiles.py`, `check_integrations_and_templates.py`, `validate_plugin.py` |
 
 ---
 
@@ -53,7 +54,11 @@ See [docs/profile-selection.md](docs/profile-selection.md) for the full selectio
 ## Quick Start
 
 1. **Choose an integration:**
-   - Gemini CLI / Antigravity: [integrations/gemini/README.md](integrations/gemini/README.md)
+   - **Antigravity Plugin (recommended for Antigravity):**
+     ```bash
+     agy plugin install https://github.com/Buff-alo/engineering-standards
+     ```
+   - Gemini CLI / Antigravity manual adapters: [integrations/gemini/README.md](integrations/gemini/README.md)
    - Claude Code: [integrations/claude/README.md](integrations/claude/README.md)
    - Codex / `AGENTS.md`: [integrations/codex/README.md](integrations/codex/README.md)
 2. **Pin a version in your project:** Copy the matching starter from [templates/](templates/) and optionally add `project-profile.md` for local overrides. See [docs/customization.md](docs/customization.md).
@@ -62,10 +67,11 @@ See [docs/profile-selection.md](docs/profile-selection.md) for the full selectio
 ```bash
 python3 scripts/validate_profiles.py --root . --strict
 python3 scripts/check_integrations_and_templates.py --root .
+python3 scripts/validate_plugin.py --root . --strict
 python3 -m unittest discover -s scripts -v
 ```
 
-> **Note on validation scope:** `validate_profiles.py` is a structural and repository consistency validator (metadata, links, registries, hygiene, and version sync). `check_integrations_and_templates.py` verifies adapter/template completeness and workflow/packaging alignment. Neither script replaces testing live agent behavior inside Gemini CLI, Claude Code, or Codex.
+> **Note on validation scope:** `validate_profiles.py` is a structural and repository consistency validator (metadata, links, registries, hygiene, and version sync). `check_integrations_and_templates.py` verifies adapter/template completeness and workflow/packaging alignment. `validate_plugin.py` verifies Antigravity plugin manifest fields, rule budget, skill/agent frontmatter, hook definitions, and referenced paths. Neither script replaces testing live agent behavior inside Antigravity, Gemini CLI, Claude Code, or Codex.
 
 ---
 

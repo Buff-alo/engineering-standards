@@ -31,6 +31,7 @@ jobs:
         run: |
           python3 scripts/validate_profiles.py --root . --strict
           python3 scripts/check_integrations_and_templates.py --root .
+          python3 scripts/validate_plugin.py --root . --strict
           python3 -m unittest discover -s scripts -v
           bash -n scripts/package_release.sh
 
