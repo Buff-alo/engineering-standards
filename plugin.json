@@ -1,7 +1,7 @@
 {
   "name": "engineering-standards",
   "displayName": "Engineering Standards",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Modular engineering standards, stack-aware profile loading, persona subagents, workflow skills, and guarded lifecycle hooks for AI-assisted software development.",
   "author": {
     "name": "Buff-alo",
