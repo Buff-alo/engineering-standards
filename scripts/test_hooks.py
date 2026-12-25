@@ -143,6 +143,78 @@ class StopQualityGateHookTests(unittest.TestCase):
         subprocess.run(["git", "init", str(ws)], check=True, capture_output=True)
         (ws / "app.py").write_text("print('hi')\n", encoding="utf-8")
 
+    def _init_committed_repo(self, ws: Path) -> None:
+        subprocess.run(["git", "init", str(ws)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(ws), "config", "user.email", "test@example.com"], check=True)
+        subprocess.run(["git", "-C", str(ws), "config", "user.name", "Test User"], check=True)
+        (ws / "app.py").write_text("print('v1')\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(ws), "add", "app.py"], check=True)
+        subprocess.run(["git", "-C", str(ws), "commit", "-m", "init"], check=True, capture_output=True)
+
+    def _stop_payload(self, conv_id: str, ws: Path, art: Path) -> dict:
+        return {
+            "conversationId": conv_id,
+            "cwd": str(ws),
+            "artifactDirectoryPath": str(art),
+            "terminationReason": "NO_TOOL_CALL",
+            "continuationActive": False,
+            "error": "",
+        }
+
+    def test_ignores_preexisting_dirty_workspace_after_session_start(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "repo"
+            art = Path(tmp) / "artifacts"
+            ws.mkdir()
+            art.mkdir()
+            self._init_committed_repo(ws)
+            # Pre-existing tracked modification and untracked file before session starts.
+            (ws / "app.py").write_text("print('dirty-before-session')\n", encoding="utf-8")
+            (ws / "notes.md").write_text("preexisting\n", encoding="utf-8")
+
+            session_payload = {
+                "conversationId": "conv-baseline",
+                "cwd": str(ws),
+                "artifactDirectoryPath": str(art),
+            }
+            run_hook("session_start.py", json.dumps(session_payload))
+
+            stop_payload = self._stop_payload("conv-baseline", ws, art)
+            # Read-only session: nothing changed since SessionStart -> silent.
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
+
+            # Editing an ALREADY-dirty tracked file changes diff content -> fires once.
+            (ws / "app.py").write_text("print('edited-in-session')\n", encoding="utf-8")
+            first_edit = run_hook("stop_quality_gate.py", json.dumps(stop_payload))
+            self.assertEqual(first_edit.get("decision"), "continue")
+            # Second Stop with same diff -> silent.
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
+
+            # Editing an ALREADY-untracked file changes content hash -> fires once.
+            (ws / "notes.md").write_text("edited-untracked\n", encoding="utf-8")
+            second_edit = run_hook("stop_quality_gate.py", json.dumps(stop_payload))
+            self.assertEqual(second_edit.get("decision"), "continue")
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
+
+    def test_clean_repo_baseline_then_new_edit_fires_once(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "repo"
+            art = Path(tmp) / "artifacts"
+            ws.mkdir()
+            art.mkdir()
+            self._init_committed_repo(ws)
+
+            run_hook(
+                "session_start.py",
+                json.dumps({"conversationId": "conv-clean", "cwd": str(ws), "artifactDirectoryPath": str(art)}),
+            )
+            stop_payload = self._stop_payload("conv-clean", ws, art)
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
+
+            (ws / "app.py").write_text("print('v2')\n", encoding="utf-8")
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)).get("decision"), "continue")
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
+
     def test_fires_once_per_dirty_diff_hash(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp) / "repo"
@@ -151,14 +223,7 @@ class StopQualityGateHookTests(unittest.TestCase):
             art.mkdir()
             self._init_dirty_repo(ws)
 
-            payload = {
-                "conversationId": "conv-1",
-                "cwd": str(ws),
-                "artifactDirectoryPath": str(art),
-                "terminationReason": "NO_TOOL_CALL",
-                "continuationActive": False,
-                "error": "",
-            }
+            payload = self._stop_payload("conv-1", ws, art)
             first = run_hook("stop_quality_gate.py", json.dumps(payload))
             self.assertEqual(first.get("decision"), "continue")
 
@@ -169,6 +234,20 @@ class StopQualityGateHookTests(unittest.TestCase):
             (ws / "extra.py").write_text("x = 1\n", encoding="utf-8")
             third = run_hook("stop_quality_gate.py", json.dumps(payload))
             self.assertEqual(third.get("decision"), "continue")
+
+    def test_reads_legacy_string_state_entry(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "repo"
+            art = Path(tmp) / "artifacts"
+            ws.mkdir()
+            (art / "scratch").mkdir(parents=True)
+            self._init_dirty_repo(ws)
+            state_file = art / "scratch" / ".standards_stop_state.json"
+            state_file.write_text(json.dumps({"conv-legacy": "old-hash"}), encoding="utf-8")
+
+            payload = self._stop_payload("conv-legacy", ws, art)
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(payload)).get("decision"), "continue")
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(payload)), {})
 
     def test_respects_continuation_and_termination_guards(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

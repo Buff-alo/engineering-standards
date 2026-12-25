@@ -1,17 +1,17 @@
-# Graph Report - engineering-standards  (2026-12-24)
+# Graph Report - engineering-standards  (2026-12-25)
 
 ## Corpus Check
-- 56 files · ~28,130 words
+- 57 files · ~28,953 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 4 file(s) not represented in the graph (top: (none) 4)
 
 ## Summary
-- 568 nodes · 818 edges · 41 communities (39 shown, 2 thin omitted)
+- 585 nodes · 873 edges · 38 communities (37 shown, 1 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `386a78fe`
+- Built from commit: `af5324eb`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -42,17 +42,14 @@
 - check_integrations_and_templates.py
 - Project Engineering Profile
 - Contributing to engineering-standards
-- AGENTS.md — Project Engineering Instructions
 - AGENTS.md — Codex Adapter
 - package_release.sh
 - session_start.py
 - run_hook
 - validate_plugin.py
-- test_validate_plugin.py
 - Engineering Standards (Always-On Anchor)
 - Gemini CLI & Antigravity Integration
 - PHP / Laravel 11 Legacy Compatibility Profile
-- DevSecOps & Platform Reviewer
 - [1.0.0] - 2026-11-20
 - Claude Code Integration
 - Gemini CLI / Antigravity Adapter
@@ -64,34 +61,36 @@
 3. `Next.js Engineering Profile` - 22 edges
 4. `validate_repository()` - 20 edges
 5. `DevSecOps & Platform Engineering Profile` - 17 edges
-6. `Python Backend Engineering Profile` - 15 edges
-7. `React & Frontend Engineering Profile` - 15 edges
-8. `AI / LLM Engineering Profile` - 14 edges
-9. `run_hook()` - 13 edges
+6. `run_hook()` - 16 edges
+7. `Python Backend Engineering Profile` - 15 edges
+8. `React & Frontend Engineering Profile` - 15 edges
+9. `AI / LLM Engineering Profile` - 14 edges
 10. `React Native Engineering Profile` - 13 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `get_dirty_porcelain()` --calls--> `subprocess`  [EXTRACTED]
-  hooks/stop_quality_gate.py →   _Bridges community 29 → community 30_
-- `build_valid_plugin_fixture()` --calls--> `json`  [EXTRACTED]
-  scripts/test_validate_plugin.py →   _Bridges community 32 → community 29_
-- `check_version_sync()` --calls--> `json`  [EXTRACTED]
-  scripts/validate_profiles.py →   _Bridges community 0 → community 29_
-- `main()` --calls--> `argparse`  [EXTRACTED]
-  scripts/validate_profiles.py →   _Bridges community 0 → community 23_
+- `record_session_baseline()` --calls--> `get_git_snapshot_hash()`  [EXTRACTED]
+  hooks/session_start.py → hooks/_git_state.py
+- `main()` --calls--> `get_git_snapshot_hash()`  [EXTRACTED]
+  hooks/stop_quality_gate.py → hooks/_git_state.py
+- `record_session_baseline()` --calls--> `get_state_file()`  [EXTRACTED]
+  hooks/session_start.py → hooks/_git_state.py
+- `main()` --calls--> `get_state_file()`  [EXTRACTED]
+  hooks/stop_quality_gate.py → hooks/_git_state.py
+- `record_session_baseline()` --calls--> `load_state()`  [EXTRACTED]
+  hooks/session_start.py → hooks/_git_state.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (41 total, 2 thin omitted)
+## Communities (38 total, 1 thin omitted)
 
 ### Community 0 - "validate_profiles.py"
 Cohesion: 0.09
 Nodes (14): build_minimal_valid_repo(), ValidateProfilesTests, check_links_and_hygiene(), check_profiles(), check_registries(), check_structure(), check_version_sync(), discover_profiles() (+6 more)
 
 ### Community 1 - "WORKFLOW.md"
-Cohesion: 0.06
-Nodes (27): Applied AI & LLM Systems Engineer, Focus Areas, Standards to Load First, Backend Systems Architect, Focus Areas, Standards to Load First, Focus Areas, Frontend & Mobile Platform Architect (+19 more)
+Cohesion: 0.05
+Nodes (35): Applied AI & LLM Systems Engineer, Focus Areas, Standards to Load First, Backend Systems Architect, Focus Areas, Standards to Load First, DevSecOps & Platform Reviewer, Focus Areas (+27 more)
 
 ### Community 2 - "Next.js Engineering Profile"
 Cohesion: 0.06
@@ -178,8 +177,8 @@ Cohesion: 0.50
 Nodes (4): 1. Core Standards, 2. Active Stack Profiles, 3. Project Context, CLAUDE.md — Project Claude Code Instructions
 
 ### Community 23 - "check_integrations_and_templates.py"
-Cohesion: 0.12
-Nodes (8): check_integration_adapters(), check_templates(), check_workflows_and_packaging(), CheckFinding, main(), run_checks(), build_valid_integration_fixture(), CheckIntegrationsAndTemplatesTests
+Cohesion: 0.08
+Nodes (10): check_integration_adapters(), check_templates(), check_workflows_and_packaging(), CheckFinding, main(), run_checks(), build_valid_integration_fixture(), CheckIntegrationsAndTemplatesTests (+2 more)
 
 ### Community 24 - "Project Engineering Profile"
 Cohesion: 0.40
@@ -189,24 +188,20 @@ Nodes (5): 1. Verified Runtime & Tooling, 2. Authoritative Verification Commands
 Cohesion: 0.40
 Nodes (5): Adding or Updating a Stack Profile, Automated Versioning and Releases, Contributing to engineering-standards, Design Principles for Changes, Required Verification Before Opening a PR
 
-### Community 26 - "AGENTS.md — Project Engineering Instructions"
-Cohesion: 0.50
-Nodes (4): 1. Core Standards, 2. Active Stack Profiles, 3. Project Overrides, AGENTS.md — Project Engineering Instructions
-
 ### Community 27 - "AGENTS.md — Codex Adapter"
 Cohesion: 0.50
 Nodes (3): AGENTS.md — Codex Adapter, Explicit Profile Composition, Universal Standards
 
 ### Community 29 - "session_start.py"
-Cohesion: 0.09
-Nodes (18): classify_command(), main(), build_message(), detect_infra(), detect_laravel_profile(), detect_profiles(), detect_python_ai(), has_top_level_match() (+10 more)
+Cohesion: 0.08
+Nodes (23): get_git_snapshot_hash(), get_state_file(), _hash_untracked_file(), _is_ignored(), load_state(), _run_git(), save_state(), classify_command() (+15 more)
 
 ### Community 30 - "run_hook"
-Cohesion: 0.17
+Cohesion: 0.16
 Nodes (4): PreToolSafetyHookTests, run_hook(), SessionStartHookTests, StopQualityGateHookTests
 
 ### Community 31 - "validate_plugin.py"
-Cohesion: 0.28
+Cohesion: 0.26
 Nodes (11): check_agents(), check_hooks(), check_plugin_json(), check_references(), check_rules(), check_skills(), main(), parse_frontmatter() (+3 more)
 
 ### Community 33 - "Engineering Standards (Always-On Anchor)"
@@ -220,10 +215,6 @@ Nodes (5): Gemini CLI & Antigravity Integration, Maintenance, Option 1: Global S
 ### Community 35 - "PHP / Laravel 11 Legacy Compatibility Profile"
 Cohesion: 0.40
 Nodes (5): 1. Legacy & End-of-Life Status, 2. Laravel 11 Compatibility Rules, 3. Incremental Upgrade Path (11 → 12 → 13), PHP / Laravel 11 Legacy Compatibility Profile, Profile Contract
-
-### Community 36 - "DevSecOps & Platform Reviewer"
-Cohesion: 0.50
-Nodes (4): DevSecOps & Platform Reviewer, Focus Areas, Output, Standards to Load First
 
 ### Community 37 - "[1.0.0] - 2026-11-20"
 Cohesion: 0.50
@@ -243,23 +234,23 @@ Nodes (4): 1. Core Standards, 2. Active Stack Profiles, 3. Project Overrides & V
 
 ## Knowledge Gaps
 - **287 isolated node(s):** `$schema`, `release-type`, `bump-minor-pre-major`, `bump-patch-for-minor-pre-major`, `packages` (+282 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 348 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **2 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 353 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **1 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Next.js Engineering Profile` connect `Next.js Engineering Profile` to `WORKFLOW.md`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+  _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **What connects `$schema`, `release-type`, `bump-minor-pre-major` to the rest of the system?**
   _287 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `validate_profiles.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09408033826638477 - nodes in this community are weakly interconnected._
 - **Why does `Java / Spring Boot Engineering Profile` connect `Java / Spring Boot Engineering Profile` to `WORKFLOW.md`?**
-  _High betweenness centrality (0.062) - this node is a cross-community bridge._
+  _High betweenness centrality (0.059) - this node is a cross-community bridge._
 - **Should `WORKFLOW.md` be split into smaller, more focused modules?**
-  _Cohesion score 0.0625 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05242566510172144 - nodes in this community are weakly interconnected._
 - **Why does `PHP / Laravel Engineering Profile` connect `PHP / Laravel Engineering Profile` to `WORKFLOW.md`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+  _High betweenness centrality (0.057) - this node is a cross-community bridge._
 - **Should `Next.js Engineering Profile` be split into smaller, more focused modules?**
   _Cohesion score 0.06451612903225806 - nodes in this community are weakly interconnected._

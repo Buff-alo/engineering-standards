@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import sys
 
+from _git_state import get_git_snapshot_hash, get_state_file, load_state, save_state
+
 MAX_READ_BYTES = 256 * 1024
 
 CORE_FILES = (
@@ -302,6 +304,26 @@ def build_message(plugin_root: Path, workspace: Path, profiles: list[str]) -> st
     return "\n".join(lines)
 
 
+def record_session_baseline(payload: dict, workspace: Path) -> None:
+    """Snapshot the workspace git state at SessionStart so Stop ignores pre-existing diffs."""
+    state_file = get_state_file(payload.get("artifactDirectoryPath"))
+    if state_file is None:
+        return
+    snapshot = get_git_snapshot_hash(workspace)
+    if snapshot is None:
+        return
+    conv_id = str(payload.get("conversationId") or "default")
+    try:
+        state = load_state(state_file)
+        existing = state.get(conv_id) or {"baseline": None, "reminded": None}
+        if existing.get("baseline") is None:
+            existing["baseline"] = snapshot
+            state[conv_id] = existing
+            save_state(state_file, state)
+    except OSError:
+        return
+
+
 def main() -> int:
     try:
         raw = sys.stdin.read()
@@ -315,6 +337,7 @@ def main() -> int:
             print("{}")
             return 0
 
+        record_session_baseline(payload, workspace)
         plugin_root = resolve_plugin_root()
         profiles = detect_profiles(workspace)
         message = build_message(plugin_root, workspace, profiles)
