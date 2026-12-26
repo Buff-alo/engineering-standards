@@ -4,6 +4,17 @@ All notable changes to `engineering-standards` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-26
+
+### Added
+- replace release-please with custom auto-versioning and release workflow (8a8e6e8)
+- add git state helper module and update hooks (7d9ab5d)
+- add native Antigravity plugin manifest, skills, agents, hooks, and validation scripts (af5324e)
+- strengthen validation, template checks, and release packaging (386a78f)
+
+### Fixed
+- enforce non-negotiable invariants and Laravel lifecycle (8939a13)
+
 ## [1.0.0] - 2026-11-20
 
 ### Added
