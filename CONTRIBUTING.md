@@ -49,12 +49,19 @@ Document any breaking or behavioral changes under `[Unreleased]` in [CHANGELOG.m
 
 ## Automated Versioning and Releases
 
-This repository uses `master` as its default integration branch and [Conventional Commits](https://www.conventionalcommits.org/) with `release-please` on `master`:
+This repository uses `master` as its default integration branch and [Conventional Commits](https://www.conventionalcommits.org/) with direct auto-bumping in [.github/workflows/release.yml](.github/workflows/release.yml) via [scripts/bump_version.py](scripts/bump_version.py):
 
-- `fix: ...` → Patch bump (`1.0.x`)
+- `fix: ...`, `perf: ...`, `revert: ...` → Patch bump (`1.0.x`)
 - `feat: ...` → Minor bump (`1.x.0`)
 - `feat!: ...` or `BREAKING CHANGE:` footer → Major bump (`x.0.0`)
+- Other commit types (`chore:`, `docs:`, `ci:`, `test:`, `refactor:`) → No version bump
 
-Merging qualifying commits to `master` opens or updates a Release PR that synchronizes `VERSION`, `.release-please-manifest.json`, `CHANGELOG.md`, and `core/*.md` version headers. Merging that Release PR automatically creates the `vX.Y.Z` Git tag, publishes the GitHub Release, and attaches `.tar.gz`, `.zip`, and `SHA256SUMS.txt` assets.
+Pushing qualifying commits to `master` automatically updates `VERSION`, `.release-please-manifest.json`, `plugin.json`, `core/*.md` version headers, and `CHANGELOG.md`, commits `chore(release): vX.Y.Z [skip ci]`, creates the `vX.Y.Z` annotated tag, pushes both, publishes the GitHub Release, and attaches `.tar.gz`, `.zip`, and `SHA256SUMS.txt` assets.
 
-> **Note on branch protection:** Because PRs opened with the default `GITHUB_TOKEN` do not trigger `pull_request` workflows (`ci.yml`), `.github/workflows/release.yml` runs the full validation suite before releasing. If you enable required PR status checks on `master`, configure `release.yml` with a GitHub App token so Release PRs trigger `ci.yml` directly.
+You can also trigger a release manually via `workflow_dispatch` in GitHub Actions (with `bump` set to `auto`, `patch`, `minor`, or `major`), or preview a bump locally with:
+
+```bash
+python3 scripts/bump_version.py --root . --bump auto --dry-run
+```
+
+> **Note on branch protection:** Because the workflow pushes the release commit and tag directly to `master` using `GITHUB_TOKEN`, if `master` restricts direct pushes, allow the workflow actor or switch to a scoped GitHub App token.
