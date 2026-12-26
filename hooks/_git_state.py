@@ -136,33 +136,35 @@ def get_state_file(artifact_dir_raw: object) -> Path | None:
     return Path(artifact_dir_raw) / STATE_REL_PATH
 
 
-def load_state(state_file: Path) -> dict[str, dict[str, str | None]]:
-    """Load persisted conversationId -> {baseline, reminded} map safely."""
+def load_state(state_file: Path) -> dict[str, dict[str, str | bool | None]]:
+    """Load persisted conversationId -> {baseline, reminded, mutated} map safely."""
     try:
         if not state_file.is_file():
             return {}
         data = json.loads(state_file.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             return {}
-        result: dict[str, dict[str, str | None]] = {}
+        result: dict[str, dict[str, str | bool | None]] = {}
         for key, value in data.items():
             conv_id = str(key)
             if isinstance(value, str):
                 # Backward compatibility with legacy {conv_id: reminded_hash}.
-                result[conv_id] = {"baseline": None, "reminded": value}
+                result[conv_id] = {"baseline": None, "reminded": value, "mutated": None}
             elif isinstance(value, dict):
                 baseline = value.get("baseline")
                 reminded = value.get("reminded")
+                mutated = value.get("mutated")
                 result[conv_id] = {
                     "baseline": baseline if isinstance(baseline, str) else None,
                     "reminded": reminded if isinstance(reminded, str) else None,
+                    "mutated": mutated if isinstance(mutated, bool) else None,
                 }
         return result
     except (OSError, json.JSONDecodeError):
         return {}
 
 
-def save_state(state_file: Path, state: dict[str, dict[str, str | None]]) -> None:
+def save_state(state_file: Path, state: dict[str, dict[str, str | bool | None]]) -> None:
     """Atomically write bounded state dictionary."""
     trimmed = dict(list(state.items())[-MAX_STATE_ENTRIES:])
     state_file.parent.mkdir(parents=True, exist_ok=True)

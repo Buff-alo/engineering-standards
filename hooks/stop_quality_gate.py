@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stop hook: remind once per new dirty git diff state to verify and report honestly."""
+"""Stop hook: remind once per new dirty git diff state caused by this conversation."""
 
 from __future__ import annotations
 
@@ -49,26 +49,46 @@ def main() -> int:
             print("{}")
             return 0
 
-        current_hash = get_git_snapshot_hash(cwd)
-        if not current_hash:
-            # Non-git repo (None) or clean working tree ("").
+        conv_id = str(payload.get("conversationId") or "default")
+        state = load_state(state_file)
+        entry = state.get(conv_id) or {"baseline": None, "reminded": None, "mutated": None}
+
+        # Skip when this conversation made no workspace edits (avoids false positives
+        # from pre-existing diffs, user edits, or concurrent chat sessions).
+        if entry.get("mutated") is False:
             print("{}")
             return 0
 
-        conv_id = str(payload.get("conversationId") or "default")
-        state = load_state(state_file)
-        entry = state.get(conv_id) or {"baseline": None, "reminded": None}
+        current_hash = get_git_snapshot_hash(cwd)
+        if not current_hash:
+            # Non-git repo (None) or clean working tree ("").
+            if entry.get("mutated") is True:
+                entry["mutated"] = False
+                state[conv_id] = entry
+                save_state(state_file, state)
+            print("{}")
+            return 0
 
         # Ignore pre-existing uncommitted changes captured at SessionStart.
         if entry.get("baseline") is not None and entry.get("baseline") == current_hash:
+            if entry.get("mutated") is True:
+                entry["mutated"] = False
+                state[conv_id] = entry
+                save_state(state_file, state)
             print("{}")
             return 0
 
         if entry.get("reminded") == current_hash:
+            if entry.get("mutated") is True:
+                entry["mutated"] = False
+                state[conv_id] = entry
+                save_state(state_file, state)
             print("{}")
             return 0
 
         entry["reminded"] = current_hash
+        if entry.get("mutated") is True:
+            entry["mutated"] = False
         state[conv_id] = entry
         save_state(state_file, state)
         print(json.dumps({"decision": "continue", "reason": REMINDER_REASON}))

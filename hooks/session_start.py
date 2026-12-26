@@ -323,9 +323,11 @@ def record_session_baseline(payload: dict, workspace: Path) -> None:
     conv_id = str(payload.get("conversationId") or "default")
     try:
         state = load_state(state_file)
-        existing = state.get(conv_id) or {"baseline": None, "reminded": None}
+        existing = state.get(conv_id) or {"baseline": None, "reminded": None, "mutated": False}
         if existing.get("baseline") is None:
             existing["baseline"] = snapshot
+            if existing.get("mutated") is None:
+                existing["mutated"] = False
             state[conv_id] = existing
             save_state(state_file, state)
     except OSError:

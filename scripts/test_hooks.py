@@ -179,6 +179,66 @@ class StopQualityGateHookTests(unittest.TestCase):
             "error": "",
         }
 
+    def _post_tool_payload(
+        self,
+        conv_id: str,
+        ws: Path,
+        art: Path,
+        tool_name: str,
+        target_path: Path,
+        error: str = "",
+    ) -> dict:
+        return {
+            "conversationId": conv_id,
+            "cwd": str(ws),
+            "artifactDirectoryPath": str(art),
+            "toolCall": {"name": tool_name, "args": {"Path": str(target_path)}},
+            "error": error,
+        }
+
+    def test_ignores_changes_from_other_sessions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "repo"
+            art = Path(tmp) / "artifacts"
+            ws.mkdir()
+            art.mkdir()
+            self._init_committed_repo(ws)
+
+            run_hook(
+                "session_start.py",
+                json.dumps({"conversationId": "conv-a", "cwd": str(ws), "artifactDirectoryPath": str(art)}),
+            )
+            # Another chat session (or user editor) modifies the workspace after SessionStart.
+            (ws / "app.py").write_text("print('edited-by-conv-b')\n", encoding="utf-8")
+            (ws / "other.py").write_text("x = 1\n", encoding="utf-8")
+
+            stop_a = self._stop_payload("conv-a", ws, art)
+            # Session A made no workspace edits -> silent.
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_a)), {})
+
+            # Out-of-workspace write (e.g. artifact dir) and failed edit also stay silent.
+            run_hook(
+                "post_tool_track.py",
+                json.dumps(self._post_tool_payload("conv-a", ws, art, "write_file", art / "notes.md")),
+            )
+            run_hook(
+                "post_tool_track.py",
+                json.dumps(self._post_tool_payload("conv-a", ws, art, "edit_file", ws / "app.py", error="failed")),
+            )
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_a)), {})
+
+            # Now Session A actually edits a file inside the workspace -> fires once.
+            (ws / "app.py").write_text("print('edited-by-conv-a')\n", encoding="utf-8")
+            run_hook(
+                "post_tool_track.py",
+                json.dumps(self._post_tool_payload("conv-a", ws, art, "edit_file", ws / "app.py")),
+            )
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_a)).get("decision"), "continue")
+
+            # After reminding, mutated resets to False, so another Session B edit stays silent.
+            (ws / "other.py").write_text("x = 2\n", encoding="utf-8")
+            self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_a)), {})
+
     def test_ignores_preexisting_dirty_workspace_after_session_start(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp) / "repo"
@@ -201,15 +261,23 @@ class StopQualityGateHookTests(unittest.TestCase):
             # Read-only session: nothing changed since SessionStart -> silent.
             self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
 
-            # Editing an ALREADY-dirty tracked file changes diff content -> fires once.
+            # Editing an ALREADY-dirty tracked file in this session changes diff content -> fires once.
             (ws / "app.py").write_text("print('edited-in-session')\n", encoding="utf-8")
+            run_hook(
+                "post_tool_track.py",
+                json.dumps(self._post_tool_payload("conv-baseline", ws, art, "edit_file", ws / "app.py")),
+            )
             first_edit = run_hook("stop_quality_gate.py", json.dumps(stop_payload))
             self.assertEqual(first_edit.get("decision"), "continue")
             # Second Stop with same diff -> silent.
             self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
 
-            # Editing an ALREADY-untracked file changes content hash -> fires once.
+            # Editing an ALREADY-untracked file in this session changes content hash -> fires once.
             (ws / "notes.md").write_text("edited-untracked\n", encoding="utf-8")
+            run_hook(
+                "post_tool_track.py",
+                json.dumps(self._post_tool_payload("conv-baseline", ws, art, "write_file", ws / "notes.md")),
+            )
             second_edit = run_hook("stop_quality_gate.py", json.dumps(stop_payload))
             self.assertEqual(second_edit.get("decision"), "continue")
             self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
@@ -230,8 +298,15 @@ class StopQualityGateHookTests(unittest.TestCase):
             self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
 
             (ws / "app.py").write_text("print('v2')\n", encoding="utf-8")
+            run_hook(
+                "post_tool_track.py",
+                json.dumps(self._post_tool_payload("conv-clean", ws, art, "edit_file", ws / "app.py")),
+            )
             self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)).get("decision"), "continue")
             self.assertEqual(run_hook("stop_quality_gate.py", json.dumps(stop_payload)), {})
+
+    def test_post_tool_track_malformed_input_fails_open(self) -> None:
+        self.assertEqual(run_hook("post_tool_track.py", "invalid{"), {})
 
     def test_fires_once_per_dirty_diff_hash(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
