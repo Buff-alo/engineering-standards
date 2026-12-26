@@ -162,3 +162,11 @@ Do not add observability infrastructure to a small application without a clear n
 - Avoid exposing internal stack traces, database details, or sensitive implementation data in public responses.
 - Prefer machine-readable contracts when the project benefits from them.
 - Keep documentation actionable and avoid duplicating content unnecessarily.
+
+### Application Versioning and Releases
+
+- Treat verified manifests, `VERSION`, git tags, and CI release workflows as authoritative versioning evidence.
+- Maintain a single canonical version source or synchronize every declared version file automatically to prevent drift.
+- Prefer **SemVer** for libraries, plugins, CLIs, and versioned APIs; consider **CalVer** (`YYYY.MM.PATCH`) for continuously deployed private applications.
+- Use **Conventional Commits** or an explicit ecosystem-native release tool to automate version bumps, changelogs, and tags instead of ad-hoc manual edits.
+- Never silently bump versions, create tags, or publish releases without explicit authorization.

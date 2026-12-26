@@ -10,6 +10,7 @@ import re
 import sys
 
 from _git_state import get_git_snapshot_hash, get_state_file, load_state, save_state
+from _versioning import detect_versioning, format_session_summary
 
 MAX_READ_BYTES = 256 * 1024
 
@@ -300,6 +301,13 @@ def build_message(plugin_root: Path, workspace: Path, profiles: list[str]) -> st
         lines.append("")
         lines.append(f"Workspace project contract detected: {workspace / 'project-profile.md'}")
         lines.append("Apply core/WORKFLOW.md Section 1.4 precedence and override boundaries.")
+
+    try:
+        version_report = detect_versioning(workspace)
+        lines.append("")
+        lines.append(format_session_summary(version_report))
+    except Exception:
+        pass
 
     return "\n".join(lines)
 

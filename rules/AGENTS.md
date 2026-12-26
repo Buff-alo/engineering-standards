@@ -35,6 +35,6 @@ Project contracts may specialize tooling, versions, and stack defaults, **but MU
 
 ## 4. Plugin Capabilities
 
-- **Skills:** `standards-detect-stack`, `standards-init-project`, `standards-quality-review`, `standards-architecture-plan`
+- **Skills:** `standards-detect-stack`, `standards-init-project`, `standards-quality-review`, `standards-architecture-plan`, `standards-versioning`
 - **Subagents:** `standards-backend-architect`, `standards-frontend-architect`, `standards-systems-architect`, `standards-devsecops-reviewer`, `standards-ai-systems-engineer`
 - **Completion reporting:** Report what changed, checks actually executed and their results, unverified limitations, and operational notes.

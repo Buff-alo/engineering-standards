@@ -43,7 +43,7 @@ for doc in architecture.md customization.md profile-selection.md; do
   fi
 done
 
-for script_file in validate_profiles.py test_validate_profiles.py check_integrations_and_templates.py test_check_integrations_and_templates.py validate_plugin.py test_validate_plugin.py test_hooks.py; do
+for script_file in validate_profiles.py test_validate_profiles.py check_integrations_and_templates.py test_check_integrations_and_templates.py validate_plugin.py test_validate_plugin.py test_hooks.py detect_versioning.py test_detect_versioning.py; do
   if [[ ! -f "$REPO_ROOT/scripts/$script_file" ]]; then
     echo "Error: required script '$script_file' is missing." >&2
     exit 1
@@ -104,6 +104,7 @@ expected_entries = [
     f"{prefix}/assets/logo.svg",
     f"{prefix}/rules/AGENTS.md",
     f"{prefix}/skills/standards-detect-stack/SKILL.md",
+    f"{prefix}/skills/standards-versioning/SKILL.md",
     f"{prefix}/agents/standards-backend-architect.md",
     f"{prefix}/hooks/session_start.py",
     f"{prefix}/core/ENGINEERING.md",
@@ -120,6 +121,7 @@ expected_entries = [
     f"{prefix}/scripts/validate_profiles.py",
     f"{prefix}/scripts/check_integrations_and_templates.py",
     f"{prefix}/scripts/validate_plugin.py",
+    f"{prefix}/scripts/detect_versioning.py",
 ]
 forbidden_substrings = (".DS_Store", "__pycache__", ".pyc", ".git/", ".agents/", "graphify-out/")
 

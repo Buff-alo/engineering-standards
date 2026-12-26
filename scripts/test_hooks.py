@@ -84,6 +84,24 @@ class SessionStartHookTests(unittest.TestCase):
             self.assertIn("profiles/backend/php-laravel.md", msg12)
             self.assertNotIn("profiles/backend/php-laravel-11.md", msg12)
 
+    def test_injects_versioning_drift_or_recommendation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws_drift = Path(tmp) / "drift"
+            ws_drift.mkdir()
+            (ws_drift / "VERSION").write_text("1.0.0\n", encoding="utf-8")
+            (ws_drift / "package.json").write_text(
+                json.dumps({"name": "demo", "version": "2.0.0"}),
+                encoding="utf-8",
+            )
+            msg_drift = self._extract_message(run_hook("session_start.py", json.dumps({"cwd": str(ws_drift)})))
+            self.assertIn("Versioning drift detected", msg_drift)
+            self.assertIn("standards-versioning", msg_drift)
+
+            ws_empty = Path(tmp) / "empty"
+            ws_empty.mkdir()
+            msg_empty = self._extract_message(run_hook("session_start.py", json.dumps({"cwd": str(ws_empty)})))
+            self.assertIn("No application versioning detected", msg_empty)
+
     def test_detects_python_and_ai_profile(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
