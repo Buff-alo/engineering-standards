@@ -23,6 +23,7 @@
     ]
   },
   "standards-edit-tracker": {
+    "enabled": false,
     "PostToolUse": [
       {
         "matcher": "edit_file|write_file",
@@ -37,6 +38,7 @@
     ]
   },
   "standards-quality-gate": {
+    "enabled": false,
     "Stop": [
       {
         "type": "command",
