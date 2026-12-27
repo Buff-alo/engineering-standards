@@ -4,6 +4,11 @@ All notable changes to `engineering-standards` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-27
+
+### Breaking Changes
+- replaces legacy v1 skills (standards-detect-stack, standards-architecture-plan, standards-quality-review) with 7 activity-scoped skills, replaces RW domain agents with 4 read-only role specialists enforcing a 7-section contract, and removes PostToolUse edit-tracker and Stop quality-gate hooks so only hardened read-only SessionStart and PreToolUse hooks remain. (f7b47b4)
+
 ## [1.3.0] - 2026-12-26
 
 ### Added

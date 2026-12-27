@@ -1,7 +1,7 @@
 {
   "name": "engineering-standards",
   "displayName": "Engineering Standards",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "Deterministic, read-only engineering standards plugin with evidence-based stack detection, activity skills, read-only specialist contracts, guarded hooks, and diagnostics.",
   "author": {
     "name": "Buff-alo",

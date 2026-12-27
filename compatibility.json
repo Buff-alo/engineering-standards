@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
-  "pluginVersion": "1.3.0",
-  "standardsVersion": "1.3.0",
+  "pluginVersion": "2.0.0",
+  "standardsVersion": "2.0.0",
   "minAntigravityVersion": "1.3.1",
   "minPythonVersion": "3.11",
   "requiredCapabilities": [
@@ -39,8 +39,14 @@
       "companions": [],
       "status": "supported",
       "frameworks": {
-        "django": { "minMajor": 4, "maxMajor": 6 },
-        "fastapi": { "minMajor": 0, "maxMajor": 1 }
+        "django": {
+          "minMajor": 4,
+          "maxMajor": 6
+        },
+        "fastapi": {
+          "minMajor": 0,
+          "maxMajor": 1
+        }
       }
     },
     "profiles/backend/java-springboot.md": {
@@ -49,7 +55,10 @@
       "companions": [],
       "status": "supported",
       "frameworks": {
-        "spring-boot": { "minMajor": 3, "maxMajor": 4 }
+        "spring-boot": {
+          "minMajor": 3,
+          "maxMajor": 4
+        }
       }
     },
     "profiles/backend/php-laravel.md": {
@@ -58,7 +67,10 @@
       "companions": [],
       "status": "supported",
       "frameworks": {
-        "laravel": { "minMajor": 12, "maxMajor": 14 }
+        "laravel": {
+          "minMajor": 12,
+          "maxMajor": 14
+        }
       }
     },
     "profiles/backend/php-laravel-11.md": {
@@ -67,7 +79,10 @@
       "companions": [],
       "status": "legacy-eol",
       "frameworks": {
-        "laravel": { "minMajor": 11, "maxMajor": 11 }
+        "laravel": {
+          "minMajor": 11,
+          "maxMajor": 11
+        }
       }
     },
     "profiles/frontend/react.md": {
@@ -76,16 +91,24 @@
       "companions": [],
       "status": "supported",
       "frameworks": {
-        "react": { "minMajor": 18, "maxMajor": 19 }
+        "react": {
+          "minMajor": 18,
+          "maxMajor": 19
+        }
       }
     },
     "profiles/frontend/nextjs.md": {
       "id": "frontend/nextjs",
       "persona": "Senior Next.js & Full-Stack Web Architect",
-      "companions": ["profiles/frontend/react.md"],
+      "companions": [
+        "profiles/frontend/react.md"
+      ],
       "status": "supported",
       "frameworks": {
-        "next": { "minMajor": 14, "maxMajor": 16 }
+        "next": {
+          "minMajor": 14,
+          "maxMajor": 16
+        }
       }
     },
     "profiles/mobile/react-native.md": {
@@ -94,8 +117,14 @@
       "companions": [],
       "status": "supported",
       "frameworks": {
-        "react-native": { "minMajor": 0, "maxMajor": 1 },
-        "expo": { "minMajor": 50, "maxMajor": 55 }
+        "react-native": {
+          "minMajor": 0,
+          "maxMajor": 1
+        },
+        "expo": {
+          "minMajor": 50,
+          "maxMajor": 55
+        }
       }
     },
     "profiles/systems/rust.md": {
@@ -104,16 +133,25 @@
       "companions": [],
       "status": "supported",
       "frameworks": {
-        "rust": { "minMajor": 1, "maxMajor": 1 }
+        "rust": {
+          "minMajor": 1,
+          "maxMajor": 1
+        }
       }
     },
     "profiles/systems/tauri.md": {
       "id": "systems/tauri",
       "persona": "Senior Desktop Systems Architect",
-      "companions": ["profiles/systems/rust.md", "profiles/frontend/react.md"],
+      "companions": [
+        "profiles/systems/rust.md",
+        "profiles/frontend/react.md"
+      ],
       "status": "supported",
       "frameworks": {
-        "tauri": { "minMajor": 2, "maxMajor": 2 }
+        "tauri": {
+          "minMajor": 2,
+          "maxMajor": 2
+        }
       }
     },
     "profiles/infrastructure/devsecops.md": {
