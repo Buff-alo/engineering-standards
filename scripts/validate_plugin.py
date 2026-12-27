@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Antigravity plugin manifest, rules budget, skills, agents, and hooks."""
+"""Validate Antigravity plugin manifest, compatibility contract, rules budget, skills, agents, and hooks."""
 
 from __future__ import annotations
 
@@ -39,12 +39,44 @@ EXPECTED_PLUGIN_NAME = "engineering-standards"
 REQUIRED_PREFIX = "standards-"
 MAX_RULE_BYTES = 4096
 HARD_RULE_LIMIT_BYTES = 24000
+MAX_HOOK_TIMEOUT_SECONDS = 10
+
+ALLOWED_AGENT_TOOLS = frozenset(
+    {
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash(git status:*)",
+        "Bash(git diff:*)",
+        "Bash(git log:*)",
+    }
+)
+
+REQUIRED_AGENT_HEADINGS = (
+    "## Persona",
+    "## Scope",
+    "## Required Standards & Profiles",
+    "## Expected Output Format",
+    "## File Modification Policy",
+    "## Non-Overridable Invariants",
+    "## Uncertainty & Escalation Reporting",
+)
+
+FORBIDDEN_HOOK_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\.write_text\s*\("), "write_text()"),
+    (re.compile(r"\.write_bytes\s*\("), "write_bytes()"),
+    (re.compile(r"\bos\.replace\s*\("), "os.replace()"),
+    (re.compile(r"\bos\.remove\s*\("), "os.remove()"),
+    (re.compile(r"\bshutil\.rmtree\s*\("), "shutil.rmtree()"),
+    (re.compile(r"\bshell\s*=\s*True\b"), "shell=True"),
+)
 
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 LINK_RE = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 BACKTICK_PATH_RE = re.compile(r"`((?:core|profiles)/[A-Za-z0-9_./-]+\.md)`")
 QUOTED_NORM_PATH_RE = re.compile(r"""["']((?:core|profiles)/[A-Za-z0-9_./-]+\.md)["']""")
 HOOK_SCRIPT_RE = re.compile(r"\./hooks/[A-Za-z0-9_.-]+")
+BACKTICK_STD_NAME_RE = re.compile(r"`(standards-[a-z0-9-]+)`")
 
 
 @dataclass(frozen=True)
@@ -98,6 +130,49 @@ def parse_frontmatter(text: str) -> dict[str, str] | None:
             result[key] = val.strip('"').strip("'")
     flush()
     return result
+
+
+def _split_tool_tokens(raw_tools: str) -> list[str]:
+    """Split comma-separated tool declarations respecting parentheses."""
+    tokens: list[str] = []
+    current: list[str] = []
+    depth = 0
+    for ch in raw_tools:
+        if ch == "(":
+            depth += 1
+        elif ch == ")" and depth > 0:
+            depth -= 1
+        if ch == "," and depth == 0:
+            item = "".join(current).strip()
+            if item:
+                tokens.append(item)
+            current = []
+        else:
+            current.append(ch)
+    tail = "".join(current).strip()
+    if tail:
+        tokens.append(tail)
+    return tokens
+
+
+def _extract_personas(root: Path) -> set[str]:
+    personas_file = root / "core/PERSONAS.md"
+    if not personas_file.is_file():
+        return set()
+    personas: set[str] = set()
+    in_registry = False
+    for line in personas_file.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## 2. Persona Registry"):
+            in_registry = True
+            continue
+        if in_registry and stripped.startswith("## "):
+            break
+        if in_registry and stripped.startswith("|") and not stripped.startswith("|---"):
+            cols = [c.strip() for c in stripped.strip("|").split("|")]
+            if len(cols) >= 2 and cols[0] != "Domain":
+                personas.add(cols[1])
+    return personas
 
 
 def check_plugin_json(root: Path, findings: list[PluginFinding]) -> None:
@@ -183,7 +258,134 @@ def check_plugin_json(root: Path, findings: list[PluginFinding]) -> None:
             )
 
 
-def check_rules(root: Path, findings: list[PluginFinding]) -> None:
+def check_compatibility_json(root: Path, findings: list[PluginFinding]) -> None:
+    rel = Path("compatibility.json")
+    path = root / rel
+    if not path.is_file():
+        findings.append(PluginFinding("ERROR", "MISSING_COMPATIBILITY_JSON", rel, "compatibility.json is missing."))
+        return
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        findings.append(PluginFinding("ERROR", "INVALID_COMPATIBILITY_JSON", rel, f"Invalid JSON: {exc}"))
+        return
+    if not isinstance(data, dict):
+        findings.append(
+            PluginFinding("ERROR", "INVALID_COMPATIBILITY_JSON", rel, "compatibility.json root must be an object.")
+        )
+        return
+
+    for req_key in (
+        "schemaVersion",
+        "pluginVersion",
+        "standardsVersion",
+        "minAntigravityVersion",
+        "requiredCapabilities",
+        "deprecationPolicy",
+        "profileCompatibility",
+    ):
+        if req_key not in data:
+            findings.append(
+                PluginFinding("ERROR", "MISSING_COMPAT_FIELD", rel, f"Missing required field '{req_key}'.")
+            )
+
+    version_file = root / "VERSION"
+    repo_version = version_file.read_text(encoding="utf-8").strip() if version_file.is_file() else None
+    for v_key in ("pluginVersion", "standardsVersion"):
+        val = data.get(v_key)
+        if not isinstance(val, str) or not SEMVER_RE.match(val):
+            findings.append(PluginFinding("ERROR", "INVALID_COMPAT_VERSION", rel, f"Invalid SemVer '{v_key}': {val!r}."))
+        elif repo_version and val != repo_version:
+            findings.append(
+                PluginFinding(
+                    "ERROR",
+                    "COMPAT_VERSION_MISMATCH",
+                    rel,
+                    f"compatibility.json {v_key} '{val}' does not match VERSION '{repo_version}'.",
+                )
+            )
+
+    min_agy = data.get("minAntigravityVersion")
+    if min_agy is not None and (not isinstance(min_agy, str) or not SEMVER_RE.match(min_agy)):
+        findings.append(
+            PluginFinding("ERROR", "INVALID_COMPAT_VERSION", rel, f"Invalid minAntigravityVersion: {min_agy!r}.")
+        )
+
+    caps = data.get("requiredCapabilities")
+    if not isinstance(caps, list) or not caps or any(not isinstance(c, str) or not c.strip() for c in caps):
+        findings.append(
+            PluginFinding("ERROR", "INVALID_COMPAT_FIELD", rel, "requiredCapabilities must be a non-empty string list.")
+        )
+
+    prof_map = data.get("profileCompatibility")
+    if not isinstance(prof_map, dict):
+        findings.append(
+            PluginFinding("ERROR", "INVALID_COMPAT_FIELD", rel, "profileCompatibility must be an object.")
+        )
+        return
+
+    profiles_dir = root / "profiles"
+    actual_profiles = (
+        {p.relative_to(root).as_posix() for p in sorted(profiles_dir.rglob("*.md"))}
+        if profiles_dir.is_dir()
+        else set()
+    )
+    declared_profiles = set(prof_map.keys())
+    for missing in sorted(actual_profiles - declared_profiles):
+        findings.append(
+            PluginFinding(
+                "ERROR",
+                "COMPAT_UNREGISTERED_PROFILE",
+                rel,
+                f"Profile '{missing}' exists on disk but is missing from profileCompatibility.",
+            )
+        )
+    for stale in sorted(declared_profiles - actual_profiles):
+        findings.append(
+            PluginFinding(
+                "ERROR",
+                "COMPAT_STALE_PROFILE",
+                rel,
+                f"profileCompatibility entry '{stale}' does not exist on disk.",
+            )
+        )
+
+    known_personas = _extract_personas(root)
+    for prof_path, meta in sorted(prof_map.items()):
+        if not isinstance(meta, dict):
+            findings.append(
+                PluginFinding("ERROR", "INVALID_COMPAT_PROFILE", rel, f"Entry '{prof_path}' must be an object.")
+            )
+            continue
+        persona = meta.get("persona")
+        if known_personas and persona not in known_personas:
+            findings.append(
+                PluginFinding(
+                    "ERROR",
+                    "COMPAT_UNKNOWN_PERSONA",
+                    rel,
+                    f"Entry '{prof_path}' declares unknown persona '{persona}'.",
+                )
+            )
+        companions = meta.get("companions")
+        if not isinstance(companions, list):
+            findings.append(
+                PluginFinding("ERROR", "INVALID_COMPAT_PROFILE", rel, f"Entry '{prof_path}' companions must be a list.")
+            )
+        else:
+            for comp in companions:
+                if comp not in actual_profiles:
+                    findings.append(
+                        PluginFinding(
+                            "ERROR",
+                            "COMPAT_MISSING_COMPANION",
+                            rel,
+                            f"Entry '{prof_path}' references missing companion '{comp}'.",
+                        )
+                    )
+
+
+def check_rules(root: Path, skill_names: set[str], agent_names: set[str], findings: list[PluginFinding]) -> None:
     rel = Path("rules/AGENTS.md")
     path = root / rel
     if not path.is_file():
@@ -218,6 +420,31 @@ def check_rules(root: Path, findings: list[PluginFinding]) -> None:
         if core_ref not in text:
             findings.append(PluginFinding("ERROR", "RULE_MISSING_CORE_REF", rel, f"Missing reference to '{core_ref}'."))
 
+    # Verify capability roster lines in rules/AGENTS.md stay synchronized with skills/ and agents/.
+    for line in text.splitlines():
+        if "**Skills:**" in line:
+            listed_skills = set(BACKTICK_STD_NAME_RE.findall(line))
+            if skill_names and listed_skills != skill_names:
+                findings.append(
+                    PluginFinding(
+                        "ERROR",
+                        "RULE_SKILL_ROSTER_MISMATCH",
+                        rel,
+                        f"Listed skills {sorted(listed_skills)} do not match discovered {sorted(skill_names)}.",
+                    )
+                )
+        if "specialist agents:**" in line.lower():
+            listed_agents = set(BACKTICK_STD_NAME_RE.findall(line))
+            if agent_names and listed_agents != agent_names:
+                findings.append(
+                    PluginFinding(
+                        "ERROR",
+                        "RULE_AGENT_ROSTER_MISMATCH",
+                        rel,
+                        f"Listed agents {sorted(listed_agents)} do not match discovered {sorted(agent_names)}.",
+                    )
+                )
+
 
 def check_references(root: Path, rel: Path, text: str, findings: list[PluginFinding]) -> None:
     resolved_root = root.resolve()
@@ -241,15 +468,16 @@ def check_references(root: Path, rel: Path, text: str, findings: list[PluginFind
             findings.append(PluginFinding("ERROR", "BROKEN_REFERENCE", rel, f"Referenced path '{quoted}' not found."))
 
 
-def check_skills(root: Path, findings: list[PluginFinding]) -> None:
+def check_skills(root: Path, findings: list[PluginFinding]) -> set[str]:
     skills_dir = root / "skills"
+    discovered: set[str] = set()
     if not skills_dir.is_dir():
         findings.append(PluginFinding("ERROR", "MISSING_SKILLS_DIR", Path("skills"), "skills/ directory is missing."))
-        return
+        return discovered
     skill_dirs = sorted(p for p in skills_dir.iterdir() if p.is_dir())
     if not skill_dirs:
         findings.append(PluginFinding("ERROR", "NO_SKILLS_FOUND", Path("skills"), "No skills found under skills/."))
-        return
+        return discovered
     for sdir in skill_dirs:
         rel = Path("skills") / sdir.name / "SKILL.md"
         skill_md = root / rel
@@ -272,20 +500,24 @@ def check_skills(root: Path, findings: list[PluginFinding]) -> None:
                     f"Skill name '{name}' must match directory '{sdir.name}' and start with '{REQUIRED_PREFIX}'.",
                 )
             )
+        else:
+            discovered.add(name)
         if not desc:
             findings.append(PluginFinding("ERROR", "MISSING_SKILL_DESCRIPTION", rel, "Skill description is required."))
         check_references(root, rel, text, findings)
+    return discovered
 
 
-def check_agents(root: Path, findings: list[PluginFinding]) -> None:
+def check_agents(root: Path, findings: list[PluginFinding]) -> set[str]:
     agents_dir = root / "agents"
+    discovered: set[str] = set()
     if not agents_dir.is_dir():
         findings.append(PluginFinding("ERROR", "MISSING_AGENTS_DIR", Path("agents"), "agents/ directory is missing."))
-        return
+        return discovered
     agent_files = sorted(agents_dir.glob("*.md"))
     if not agent_files:
         findings.append(PluginFinding("ERROR", "NO_AGENTS_FOUND", Path("agents"), "No agent files found under agents/."))
-        return
+        return discovered
     for afile in agent_files:
         rel = Path("agents") / afile.name
         text = afile.read_text(encoding="utf-8")
@@ -305,11 +537,36 @@ def check_agents(root: Path, findings: list[PluginFinding]) -> None:
                     f"Agent name '{name}' must match file stem '{afile.stem}' and start with '{REQUIRED_PREFIX}'.",
                 )
             )
+        else:
+            discovered.add(name)
         if not desc:
             findings.append(PluginFinding("ERROR", "MISSING_AGENT_DESCRIPTION", rel, "Agent description is required."))
         if not tools:
             findings.append(PluginFinding("ERROR", "MISSING_AGENT_TOOLS", rel, "Agent tools field is required."))
+        else:
+            tokens = _split_tool_tokens(tools)
+            disallowed = [tok for tok in tokens if tok not in ALLOWED_AGENT_TOOLS]
+            if disallowed:
+                findings.append(
+                    PluginFinding(
+                        "ERROR",
+                        "AGENT_DISALLOWED_TOOL",
+                        rel,
+                        f"Specialist agent must be read-only; disallowed tool(s): {', '.join(disallowed)}.",
+                    )
+                )
+        for heading in REQUIRED_AGENT_HEADINGS:
+            if heading not in text:
+                findings.append(
+                    PluginFinding(
+                        "ERROR",
+                        "AGENT_MISSING_CONTRACT_SECTION",
+                        rel,
+                        f"Missing required contract section '{heading}'.",
+                    )
+                )
         check_references(root, rel, text, findings)
+    return discovered
 
 
 def validate_handler(rel: Path, handler: object, root: Path, findings: list[PluginFinding]) -> None:
@@ -324,8 +581,17 @@ def validate_handler(rel: Path, handler: object, root: Path, findings: list[Plug
         findings.append(PluginFinding("ERROR", "MISSING_HOOK_COMMAND", rel, "Hook handler requires non-empty command."))
         return
     timeout = handler.get("timeout")
-    if timeout is not None and (not isinstance(timeout, int) or isinstance(timeout, bool) or timeout <= 0):
-        findings.append(PluginFinding("ERROR", "INVALID_HOOK_TIMEOUT", rel, f"Invalid timeout {timeout!r}."))
+    if timeout is not None and (
+        not isinstance(timeout, int) or isinstance(timeout, bool) or timeout <= 0 or timeout > MAX_HOOK_TIMEOUT_SECONDS
+    ):
+        findings.append(
+            PluginFinding(
+                "ERROR",
+                "INVALID_HOOK_TIMEOUT",
+                rel,
+                f"Invalid timeout {timeout!r} (must be integer in 1..{MAX_HOOK_TIMEOUT_SECONDS}).",
+            )
+        )
     for match in HOOK_SCRIPT_RE.finditer(cmd):
         script_rel = match.group(0)[2:]
         script_path = (root / script_rel).resolve()
@@ -373,7 +639,11 @@ def check_hooks(root: Path, findings: list[PluginFinding]) -> None:
                 continue
             if key in GROUPED_HOOK_EVENTS:
                 for group in value:
-                    if not isinstance(group, dict) or not isinstance(group.get("matcher"), str) or not isinstance(group.get("hooks"), list):
+                    if (
+                        not isinstance(group, dict)
+                        or not isinstance(group.get("matcher"), str)
+                        or not isinstance(group.get("hooks"), list)
+                    ):
                         findings.append(
                             PluginFinding(
                                 "ERROR",
@@ -389,29 +659,42 @@ def check_hooks(root: Path, findings: list[PluginFinding]) -> None:
                 for handler in value:
                     validate_handler(rel, handler, root, findings)
 
-    session_script = root / "hooks/session_start.py"
-    if session_script.is_file():
-        text = session_script.read_text(encoding="utf-8")
-        for match in QUOTED_NORM_PATH_RE.finditer(text):
-            ref = match.group(1)
-            target = (root / ref).resolve()
-            if not target.is_relative_to(root.resolve()) or not target.is_file():
-                findings.append(
-                    PluginFinding(
-                        "ERROR",
-                        "BROKEN_HOOK_REFERENCE",
-                        Path("hooks/session_start.py"),
-                        f"Referenced path '{ref}' does not exist.",
+    hooks_dir = root / "hooks"
+    if hooks_dir.is_dir():
+        for py_file in sorted(hooks_dir.glob("*.py")):
+            py_rel = py_file.relative_to(root)
+            text = py_file.read_text(encoding="utf-8")
+            for match in QUOTED_NORM_PATH_RE.finditer(text):
+                ref = match.group(1)
+                target = (root / ref).resolve()
+                if not target.is_relative_to(root.resolve()) or not target.is_file():
+                    findings.append(
+                        PluginFinding(
+                            "ERROR",
+                            "BROKEN_HOOK_REFERENCE",
+                            py_rel,
+                            f"Referenced path '{ref}' does not exist.",
+                        )
                     )
-                )
+            for pattern, label in FORBIDDEN_HOOK_PATTERNS:
+                if pattern.search(text):
+                    findings.append(
+                        PluginFinding(
+                            "ERROR",
+                            "HOOK_FORBIDDEN_OPERATION",
+                            py_rel,
+                            f"Read-only hook module must not use '{label}'.",
+                        )
+                    )
 
 
 def run_validation(root: Path) -> list[PluginFinding]:
     findings: list[PluginFinding] = []
     check_plugin_json(root, findings)
-    check_rules(root, findings)
-    check_skills(root, findings)
-    check_agents(root, findings)
+    check_compatibility_json(root, findings)
+    skill_names = check_skills(root, findings)
+    agent_names = check_agents(root, findings)
+    check_rules(root, skill_names, agent_names, findings)
     check_hooks(root, findings)
     return findings
 

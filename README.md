@@ -13,9 +13,9 @@ Instead of scattering duplicated prompt instructions across individual tools, `e
 | **Core** (`core/`) | Tool-agnostic principles, personas, workflows, quality gates | `ENGINEERING.md`, `PERSONAS.md`, `WORKFLOW.md`, `QUALITY-GATES.md` |
 | **Profiles** (`profiles/`) | Stack-specific architecture, security, concurrency, and testing rules | `backend/python-backend.md`, `frontend/nextjs.md`, `systems/rust.md` |
 | **Integrations** (`integrations/`) | Thin adapters mapping core + profiles to specific AI tools | `gemini/`, `claude/`, `codex/` |
-| **Antigravity Plugin** (`plugin.json`, `rules/`, `skills/`, `agents/`, `hooks/`) | Native zero-duplication plugin overlay for Google Antigravity | `rules/AGENTS.md`, `skills/standards-*`, `agents/standards-*`, `hooks.json` |
+| **Antigravity Plugin** (`plugin.json`, `compatibility.json`, `rules/`, `skills/`, `agents/`, `hooks/`) | Native zero-duplication, read-only plugin overlay for Google Antigravity | `rules/AGENTS.md`, 7 `skills/standards-*`, 4 read-only `agents/standards-*`, 2 read-only hooks |
 | **Templates** (`templates/`) | Copy-ready starter files for target repositories | `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `project-profile.md` |
-| **Validation** (`scripts/`) | Structural repository checks, integration/template checks, plugin validation, and release packaging | `validate_profiles.py`, `check_integrations_and_templates.py`, `validate_plugin.py` |
+| **Validation & Diagnostics** (`scripts/`) | Structural repository checks, plugin contract validation, diagnostics CLI, two-tier acceptance suite, and release packaging | `validate_profiles.py`, `validate_plugin.py`, `diagnose_plugin.py`, `test_acceptance.py` |
 
 ---
 
@@ -68,10 +68,17 @@ See [docs/profile-selection.md](docs/profile-selection.md) for the full selectio
 python3 scripts/validate_profiles.py --root . --strict
 python3 scripts/check_integrations_and_templates.py --root .
 python3 scripts/validate_plugin.py --root . --strict
+python3 scripts/diagnose_plugin.py --workspace . --format text
 python3 -m unittest discover -s scripts -v
 ```
 
-> **Note on validation scope:** `validate_profiles.py` is a structural and repository consistency validator (metadata, links, registries, hygiene, and version sync). `check_integrations_and_templates.py` verifies adapter/template completeness and workflow/packaging alignment. `validate_plugin.py` verifies Antigravity plugin manifest fields, rule budget, skill/agent frontmatter, hook definitions, and referenced paths. Neither script replaces testing live agent behavior inside Antigravity, Gemini CLI, Claude Code, or Codex.
+For the opt-in Tier 2 live Antigravity CLI acceptance suite (manual/pre-release only):
+
+```bash
+python3 scripts/run_live_acceptance.py --plugin-root . --scenarios all --timeout 120
+```
+
+> **Note on validation scope:** `validate_profiles.py` checks structural repository consistency (metadata, links, registries, hygiene, and version sync). `check_integrations_and_templates.py` verifies adapter/template completeness and workflow/packaging alignment. `validate_plugin.py` verifies `plugin.json`, `compatibility.json` parity, `rules/AGENTS.md` size and roster parity, skill frontmatter, read-only agent contracts, and read-only hook definitions. `test_acceptance.py` runs Tier 1 deterministic offline tests for all 8 behavioral scenarios; `run_live_acceptance.py` exercises live Antigravity CLI behavior on demand.
 
 ---
 

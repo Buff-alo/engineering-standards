@@ -21,30 +21,5 @@
         ]
       }
     ]
-  },
-  "standards-edit-tracker": {
-    "enabled": false,
-    "PostToolUse": [
-      {
-        "matcher": "edit_file|write_file",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 ./hooks/post_tool_track.py",
-            "timeout": 5
-          }
-        ]
-      }
-    ]
-  },
-  "standards-quality-gate": {
-    "enabled": false,
-    "Stop": [
-      {
-        "type": "command",
-        "command": "python3 ./hooks/stop_quality_gate.py",
-        "timeout": 5
-      }
-    ]
   }
 }

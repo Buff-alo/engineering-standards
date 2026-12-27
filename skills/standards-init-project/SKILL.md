@@ -13,7 +13,7 @@ Use the canonical templates in [templates/](../../templates/) while preserving t
 
 ## Procedure
 
-1. **Detect verified stack and versions:** Run the `standards-detect-stack` workflow first to inspect manifests, lockfiles, CI configs, and existing test/lint/build scripts. Never guess versions or commands.
+1. **Detect verified stack and versions:** Run the `standards-project-detection` workflow first to inspect manifests, lockfiles, CI configs, and existing test/lint/build scripts. Never guess versions or commands.
 2. **Check for existing files before writing:**
    - Look for an existing `project-profile.md`, `AGENTS.md`, `GEMINI.md`, or `CLAUDE.md`.
    - Never overwrite existing instructions silently; propose a focused diff or confirm with the user first.

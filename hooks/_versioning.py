@@ -5,15 +5,20 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import json
-import os
 from pathlib import Path
 import re
-import subprocess
 import tomllib
 from typing import Any
 
-MAX_READ_BYTES = 256 * 1024
-GIT_TIMEOUT_SECONDS = 2
+from _hook_security import (
+    DEFAULT_CMD_TIMEOUT_SECONDS,
+    MAX_READ_BYTES,
+    run_allowed_command,
+    safe_exists as _sec_safe_exists,
+    safe_read_text as _sec_safe_read_text,
+)
+
+GIT_TIMEOUT_SECONDS = DEFAULT_CMD_TIMEOUT_SECONDS
 
 SEMVER_RE = re.compile(
     r"^v?(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)"
@@ -91,18 +96,8 @@ class VersioningReport:
 
 def _safe_read_text(workspace: Path, rel_path: str) -> str | None:
     """Read a workspace-contained file up to MAX_READ_BYTES, rejecting escaping symlinks."""
-    try:
-        resolved_ws = workspace.resolve()
-        candidate = (workspace / rel_path).resolve()
-        if not candidate.is_relative_to(resolved_ws) or not candidate.is_file():
-            return None
-        with candidate.open("rb") as fh:
-            data = fh.read(MAX_READ_BYTES + 1)
-        if len(data) > MAX_READ_BYTES:
-            return None
-        return data.decode("utf-8", errors="ignore")
-    except OSError:
-        return None
+    text, err = _sec_safe_read_text(workspace, rel_path, max_bytes=MAX_READ_BYTES)
+    return text if err is None else None
 
 
 def _safe_read_json(workspace: Path, rel_path: str) -> dict[str, Any] | None:
@@ -117,32 +112,15 @@ def _safe_read_json(workspace: Path, rel_path: str) -> dict[str, Any] | None:
 
 
 def _safe_exists(workspace: Path, rel_path: str) -> bool:
-    try:
-        resolved_ws = workspace.resolve()
-        candidate = (workspace / rel_path).resolve()
-        return candidate.is_relative_to(resolved_ws) and candidate.exists()
-    except OSError:
-        return False
+    return _sec_safe_exists(workspace, rel_path)
 
 
 def _run_git(workspace: Path, args: list[str]) -> str | None:
-    """Run a read-only git command safely with a tight timeout."""
+    """Run an allowlisted read-only git command safely with a tight timeout."""
     if not (workspace / ".git").exists():
         return None
-    try:
-        proc = subprocess.run(
-            ["git", *args],
-            cwd=str(workspace),
-            capture_output=True,
-            text=True,
-            timeout=GIT_TIMEOUT_SECONDS,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if proc.returncode != 0:
-        return None
-    return proc.stdout.strip()
+    result = run_allowed_command("git", args, cwd=workspace, timeout=GIT_TIMEOUT_SECONDS)
+    return result.stdout if result.ok else None
 
 
 def normalize_version(raw: str) -> str:

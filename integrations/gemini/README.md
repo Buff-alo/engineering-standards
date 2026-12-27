@@ -11,10 +11,12 @@ agy plugin install https://github.com/Buff-alo/engineering-standards
 ```
 
 The plugin ships:
-- A compact always-on rule anchor (`rules/AGENTS.md`) keeping core invariants active without exceeding Antigravity's context budget.
-- Guarded lifecycle hooks (`hooks.json` + `hooks/`): `SessionStart` stack/companion detection, `PreToolUse` confirmation prompts (`force_ask`) for high-risk commands, and a loop-safe `Stop` verification reminder.
-- Four workflow skills (`standards-detect-stack`, `standards-init-project`, `standards-quality-review`, `standards-architecture-plan`).
-- Five domain persona subagents (`standards-backend-architect`, `standards-frontend-architect`, `standards-systems-architect`, `standards-devsecops-reviewer`, `standards-ai-systems-engineer`).
+- A minimal always-on constitution (`rules/AGENTS.md`, ≤ 4 KB) anchoring core invariants, precedence, honest verification, and explicit missing/ambiguous/conflict reporting.
+- A machine-validated compatibility contract (`compatibility.json`) synced with `VERSION`, `plugin.json`, and `core/*.md`.
+- Two read-only, recursion-guarded lifecycle hooks (`hooks.json` + `hooks/`): `SessionStart` (`standards-session-detect`) for deterministic evidence-based stack/companion detection, and `PreToolUse` (`standards-safety-guard`) for static `force_ask` confirmation prompts. Both hooks fail visibly on errors without echoing secrets or writing state files.
+- Seven narrowly scoped skills: `standards-project-detection`, `standards-planning`, `standards-review`, `standards-verification`, `standards-diagnostics`, `standards-init-project`, and `standards-versioning`.
+- Four strictly read-only role specialist agents (uniform 7-section contracts): `standards-architect`, `standards-backend-reviewer`, `standards-devsecops-reviewer`, and `standards-quality-reviewer`.
+- Read-only diagnostics CLI (`scripts/diagnose_plugin.py`) and a two-tier 8-scenario acceptance test suite (`scripts/test_acceptance.py` offline in CI; `scripts/run_live_acceptance.py` opt-in via Antigravity CLI).
 
 ## Option 1: Global Setup (`~/.gemini/GEMINI.md`)
 

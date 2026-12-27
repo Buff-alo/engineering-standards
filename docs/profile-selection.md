@@ -52,5 +52,7 @@ Use **explicit profile composition**: inspect the target repository first ([WORK
 ## Selection Rules
 
 - **Never load all profiles by default.** Loading irrelevant stack rules wastes context and introduces conflicting preferences.
-- **Follow companion dependencies.** If a profile declares `Companion profiles`, load those companions alongside it.
-- **Verify versions in the repository.** Check `package.json`, `pyproject.toml`, `composer.json`, `Cargo.toml`, or `pom.xml`/`build.gradle*` before applying version-specific guidance.
+- **Require framework evidence, not bare file presence.** Generic `pyproject.toml`, `pom.xml`, or non-Laravel `composer.json` manifests report ambiguity instead of guessing a framework profile.
+- **Follow companion dependencies.** If a profile declares `Companion profiles` (mirrored in `compatibility.json`), load those companions alongside it.
+- **Verify versions in the repository.** Check `package.json`, `pyproject.toml`, `composer.json`, `Cargo.toml`, or `pom.xml`/`build.gradle*` before applying version-specific guidance, and flag unsupported versions explicitly.
+- **Report missing or conflicting profiles.** Run `python3 scripts/diagnose_plugin.py --workspace . --mode detect` (or the `standards-project-detection` skill) to inspect evidence deterministically.

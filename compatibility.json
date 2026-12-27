@@ -1,0 +1,134 @@
+{
+  "schemaVersion": "1.0",
+  "pluginVersion": "1.3.0",
+  "standardsVersion": "1.3.0",
+  "minAntigravityVersion": "1.3.1",
+  "minPythonVersion": "3.11",
+  "requiredCapabilities": [
+    "rules",
+    "skills",
+    "agents",
+    "hooks.SessionStart",
+    "hooks.PreToolUse"
+  ],
+  "deprecationPolicy": {
+    "versioning": "semver",
+    "breakingChangesOn": "major",
+    "minimumNoticeMinors": 1,
+    "legacyProfiles": [
+      "profiles/backend/php-laravel-11.md"
+    ],
+    "renamedIn2_0": {
+      "skills": {
+        "standards-detect-stack": "standards-project-detection",
+        "standards-architecture-plan": "standards-planning",
+        "standards-quality-review": "standards-review + standards-verification"
+      },
+      "agents": {
+        "standards-backend-architect": "standards-backend-reviewer / standards-architect",
+        "standards-frontend-architect": "standards-architect / standards-quality-reviewer",
+        "standards-systems-architect": "standards-architect / standards-quality-reviewer",
+        "standards-ai-systems-engineer": "standards-architect / standards-quality-reviewer"
+      }
+    }
+  },
+  "profileCompatibility": {
+    "profiles/backend/python-backend.md": {
+      "id": "backend/python-backend",
+      "persona": "Senior Backend & Distributed Systems Engineer",
+      "companions": [],
+      "status": "supported",
+      "frameworks": {
+        "django": { "minMajor": 4, "maxMajor": 6 },
+        "fastapi": { "minMajor": 0, "maxMajor": 1 }
+      }
+    },
+    "profiles/backend/java-springboot.md": {
+      "id": "backend/java-springboot",
+      "persona": "Senior Java Backend & Enterprise Systems Engineer",
+      "companions": [],
+      "status": "supported",
+      "frameworks": {
+        "spring-boot": { "minMajor": 3, "maxMajor": 4 }
+      }
+    },
+    "profiles/backend/php-laravel.md": {
+      "id": "backend/php-laravel",
+      "persona": "Senior PHP Backend & Laravel Application Architect",
+      "companions": [],
+      "status": "supported",
+      "frameworks": {
+        "laravel": { "minMajor": 12, "maxMajor": 14 }
+      }
+    },
+    "profiles/backend/php-laravel-11.md": {
+      "id": "backend/php-laravel-11",
+      "persona": "Senior PHP Backend & Laravel Application Architect",
+      "companions": [],
+      "status": "legacy-eol",
+      "frameworks": {
+        "laravel": { "minMajor": 11, "maxMajor": 11 }
+      }
+    },
+    "profiles/frontend/react.md": {
+      "id": "frontend/react",
+      "persona": "Senior Frontend & Web Platform Engineer",
+      "companions": [],
+      "status": "supported",
+      "frameworks": {
+        "react": { "minMajor": 18, "maxMajor": 19 }
+      }
+    },
+    "profiles/frontend/nextjs.md": {
+      "id": "frontend/nextjs",
+      "persona": "Senior Next.js & Full-Stack Web Architect",
+      "companions": ["profiles/frontend/react.md"],
+      "status": "supported",
+      "frameworks": {
+        "next": { "minMajor": 14, "maxMajor": 16 }
+      }
+    },
+    "profiles/mobile/react-native.md": {
+      "id": "mobile/react-native",
+      "persona": "Senior Mobile Platform Engineer",
+      "companions": [],
+      "status": "supported",
+      "frameworks": {
+        "react-native": { "minMajor": 0, "maxMajor": 1 },
+        "expo": { "minMajor": 50, "maxMajor": 55 }
+      }
+    },
+    "profiles/systems/rust.md": {
+      "id": "systems/rust",
+      "persona": "Senior Systems Architect & Rust Core Engineer",
+      "companions": [],
+      "status": "supported",
+      "frameworks": {
+        "rust": { "minMajor": 1, "maxMajor": 1 }
+      }
+    },
+    "profiles/systems/tauri.md": {
+      "id": "systems/tauri",
+      "persona": "Senior Desktop Systems Architect",
+      "companions": ["profiles/systems/rust.md", "profiles/frontend/react.md"],
+      "status": "supported",
+      "frameworks": {
+        "tauri": { "minMajor": 2, "maxMajor": 2 }
+      }
+    },
+    "profiles/infrastructure/devsecops.md": {
+      "id": "infrastructure/devsecops",
+      "persona": "Senior DevSecOps & Platform Engineer",
+      "companions": [],
+      "status": "supported",
+      "frameworks": {}
+    },
+    "profiles/ai/ai-llm.md": {
+      "id": "ai/ai-llm",
+      "persona": "Senior Applied AI & LLM Systems Engineer",
+      "companions": [],
+      "status": "supported",
+      "frameworks": {}
+    }
+  }
+}

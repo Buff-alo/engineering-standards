@@ -34,7 +34,7 @@ REQUIRED_WORKFLOWS = (
 )
 
 EXPECTED_PACKAGE_DIRS = ("core", "profiles", "integrations", "templates", "assets", "rules", "skills", "agents", "hooks")
-EXPECTED_PACKAGE_ROOT_FILES = ("README.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "VERSION", "plugin.json", "hooks.json")
+EXPECTED_PACKAGE_ROOT_FILES = ("README.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "VERSION", "plugin.json", "compatibility.json", "hooks.json")
 EXPECTED_DEFAULT_BRANCH = "master"
 MAX_ADAPTER_LINES = 80
 

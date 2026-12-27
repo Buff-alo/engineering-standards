@@ -29,6 +29,18 @@ def init_git_repo(root: Path, initial_version: str = "1.0.0") -> None:
         json.dumps({"name": "engineering-standards", "version": initial_version}, indent=2) + "\n",
         encoding="utf-8",
     )
+    (root / "compatibility.json").write_text(
+        json.dumps(
+            {
+                "schemaVersion": "1.0",
+                "pluginVersion": initial_version,
+                "standardsVersion": initial_version,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     core_dir = root / "core"
     core_dir.mkdir(parents=True, exist_ok=True)
     for name in ("ENGINEERING.md", "PERSONAS.md", "WORKFLOW.md", "QUALITY-GATES.md"):
@@ -108,13 +120,16 @@ class BumpVersionTests(unittest.TestCase):
                 notes="### Added\n- New feature (abcdef1)",
                 dry_run=False,
             )
-            self.assertEqual(len(updated), 8)
+            self.assertEqual(len(updated), 9)
             self.assertEqual((root / "VERSION").read_text(encoding="utf-8").strip(), "1.1.0")
             self.assertEqual(
                 json.loads((root / ".release-please-manifest.json").read_text(encoding="utf-8"))["."],
                 "1.1.0",
             )
             self.assertEqual(json.loads((root / "plugin.json").read_text(encoding="utf-8"))["version"], "1.1.0")
+            compat = json.loads((root / "compatibility.json").read_text(encoding="utf-8"))
+            self.assertEqual(compat["pluginVersion"], "1.1.0")
+            self.assertEqual(compat["standardsVersion"], "1.1.0")
             for name in ("ENGINEERING.md", "PERSONAS.md", "WORKFLOW.md", "QUALITY-GATES.md"):
                 content = (root / "core" / name).read_text(encoding="utf-8")
                 self.assertIn("**Version:** 1.1.0 <!-- x-release-please-version -->", content)

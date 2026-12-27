@@ -252,6 +252,15 @@ def sync_version_files(
         plugin_data["version"] = new_version
         planned_writes.append((plugin_path, json.dumps(plugin_data, indent=2) + "\n"))
 
+    compat_path = root / "compatibility.json"
+    if compat_path.is_file():
+        compat_data = json.loads(compat_path.read_text(encoding="utf-8"))
+        if not isinstance(compat_data, dict):
+            raise ValueError(f"Expected JSON object in {compat_path}")
+        compat_data["pluginVersion"] = new_version
+        compat_data["standardsVersion"] = new_version
+        planned_writes.append((compat_path, json.dumps(compat_data, indent=2) + "\n"))
+
     for rel in CORE_FILES:
         core_path = root / rel
         if not core_path.is_file():

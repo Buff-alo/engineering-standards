@@ -10,8 +10,9 @@
 +-------------------------------------------------------+
 |  Integrations, Plugin Overlay & Project Templates     |
 |  integrations/{gemini,claude,codex}/  |  templates/   |
-|  Antigravity: plugin.json, hooks.json, rules/,        |
-|               skills/, agents/, hooks/                |
+|  Antigravity: plugin.json, compatibility.json,        |
+|               hooks.json, rules/, skills/, agents/,   |
+|               hooks/ (shared read-only stdlib engine) |
 +-------------------------------------------------------+
             | references (never duplicates)
             v

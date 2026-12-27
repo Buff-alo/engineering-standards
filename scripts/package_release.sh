@@ -43,7 +43,20 @@ for doc in architecture.md customization.md profile-selection.md; do
   fi
 done
 
-for script_file in validate_profiles.py test_validate_profiles.py check_integrations_and_templates.py test_check_integrations_and_templates.py validate_plugin.py test_validate_plugin.py test_hooks.py detect_versioning.py test_detect_versioning.py; do
+for script_file in \
+  validate_profiles.py \
+  test_validate_profiles.py \
+  check_integrations_and_templates.py \
+  test_check_integrations_and_templates.py \
+  validate_plugin.py \
+  test_validate_plugin.py \
+  test_hooks.py \
+  detect_versioning.py \
+  test_detect_versioning.py \
+  diagnose_plugin.py \
+  acceptance_fixtures.py \
+  test_acceptance.py \
+  run_live_acceptance.py; do
   if [[ ! -f "$REPO_ROOT/scripts/$script_file" ]]; then
     echo "Error: required script '$script_file' is missing." >&2
     exit 1
@@ -51,7 +64,7 @@ for script_file in validate_profiles.py test_validate_profiles.py check_integrat
   cp "$REPO_ROOT/scripts/$script_file" "$STAGE_DIR/scripts/$script_file"
 done
 
-for root_file in README.md CHANGELOG.md CONTRIBUTING.md LICENSE VERSION plugin.json hooks.json; do
+for root_file in README.md CHANGELOG.md CONTRIBUTING.md LICENSE VERSION plugin.json compatibility.json hooks.json; do
   if [[ ! -f "$REPO_ROOT/$root_file" ]]; then
     echo "Error: required file '$root_file' is missing." >&2
     exit 1
@@ -100,13 +113,27 @@ expected_entries = [
     f"{prefix}/LICENSE",
     f"{prefix}/VERSION",
     f"{prefix}/plugin.json",
+    f"{prefix}/compatibility.json",
     f"{prefix}/hooks.json",
     f"{prefix}/assets/logo.svg",
     f"{prefix}/rules/AGENTS.md",
-    f"{prefix}/skills/standards-detect-stack/SKILL.md",
+    f"{prefix}/skills/standards-project-detection/SKILL.md",
+    f"{prefix}/skills/standards-planning/SKILL.md",
+    f"{prefix}/skills/standards-review/SKILL.md",
+    f"{prefix}/skills/standards-verification/SKILL.md",
+    f"{prefix}/skills/standards-diagnostics/SKILL.md",
+    f"{prefix}/skills/standards-init-project/SKILL.md",
     f"{prefix}/skills/standards-versioning/SKILL.md",
-    f"{prefix}/agents/standards-backend-architect.md",
+    f"{prefix}/agents/standards-architect.md",
+    f"{prefix}/agents/standards-backend-reviewer.md",
+    f"{prefix}/agents/standards-devsecops-reviewer.md",
+    f"{prefix}/agents/standards-quality-reviewer.md",
+    f"{prefix}/hooks/_hook_security.py",
+    f"{prefix}/hooks/_stack_detector.py",
+    f"{prefix}/hooks/_diagnostics.py",
+    f"{prefix}/hooks/_versioning.py",
     f"{prefix}/hooks/session_start.py",
+    f"{prefix}/hooks/pre_tool_safety.py",
     f"{prefix}/core/ENGINEERING.md",
     f"{prefix}/core/PERSONAS.md",
     f"{prefix}/core/WORKFLOW.md",
@@ -122,6 +149,10 @@ expected_entries = [
     f"{prefix}/scripts/check_integrations_and_templates.py",
     f"{prefix}/scripts/validate_plugin.py",
     f"{prefix}/scripts/detect_versioning.py",
+    f"{prefix}/scripts/diagnose_plugin.py",
+    f"{prefix}/scripts/acceptance_fixtures.py",
+    f"{prefix}/scripts/test_acceptance.py",
+    f"{prefix}/scripts/run_live_acceptance.py",
 ]
 forbidden_substrings = (".DS_Store", "__pycache__", ".pyc", ".git/", ".agents/", "graphify-out/")
 

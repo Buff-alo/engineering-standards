@@ -36,7 +36,10 @@ jobs:
       - name: Validate Antigravity plugin layout and contracts
         run: python3 scripts/validate_plugin.py --root . --strict
 
-      - name: Run unit tests
+      - name: Smoke-test plugin diagnostics CLI
+        run: python3 scripts/diagnose_plugin.py --workspace . --format json > /dev/null
+
+      - name: Run unit and Tier 1 acceptance tests
         run: python3 -m unittest discover -s scripts -v
 
       - name: Verify release packaging script and archive manifest

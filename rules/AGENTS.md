@@ -1,40 +1,49 @@
-# Engineering Standards (Always-On Anchor)
+# Engineering Standards (Minimal Constitution)
 
-This workspace uses the `engineering-standards` Antigravity plugin. To respect context budgets, this rule stays compact and points to the canonical standards under the plugin root rather than duplicating them.
+This workspace uses the `engineering-standards` Antigravity plugin. Detailed technology rules live in `core/` and `profiles/`; load them progressively rather than duplicating them here.
 
-## 1. Progressive Standards Loading
+## 1. Purpose & Progressive Loading
 
-- At session start, the `standards-session-detect` hook injects the resolved paths to `core/ENGINEERING.md`, `core/PERSONAS.md`, `core/WORKFLOW.md`, `core/QUALITY-GATES.md`, only the matching `profiles/*.md` files (including companions), and any workspace `project-profile.md`.
-- Read the injected `core/` and applicable `profiles/` files before substantial design, implementation, or review work.
-- If no `SessionStart` message is present, run the `standards-detect-stack` skill to inspect repository manifests and resolve the applicable profile paths.
-- Never load all stack profiles indiscriminately. Verify versions from repository manifests and lockfiles (`package.json`, `pyproject.toml`, `composer.json`, `Cargo.toml`, `pom.xml`, `build.gradle*`, `tauri.conf.json`).
+- At session start, the read-only `standards-session-detect` hook resolves `core/ENGINEERING.md`, `core/PERSONAS.md`, `core/WORKFLOW.md`, `core/QUALITY-GATES.md`, matched `profiles/*.md` (with companions), and any workspace `project-profile.md`.
+- Read those resolved files before substantial design, implementation, or review work.
+- If `SessionStart` context is absent, degraded, or inspecting a subdirectory/monorepo, run `standards-project-detection` (or `standards-diagnostics`).
+- Never load all stack profiles indiscriminately. Always verify frameworks and versions from manifests and lockfiles.
 
 ## 2. Non-Negotiable Core Invariants
 
-These invariants remain active even if lifecycle hooks are disabled or fail open:
+These invariants hold even if hooks are disabled, degraded, or fail:
 
 - Inspect existing code, manifests, and lockfiles before changing behavior.
 - Never invent APIs, dependencies, configuration keys, command outputs, or test results.
-- Never claim tests, builds, migrations, or deployments passed unless actually executed and checked.
 - Never expose credentials, private keys, access tokens, or sensitive production data.
 - Never silently weaken authentication, authorization, input validation, concurrency guards, data integrity, or tests to make a change pass.
-- Preserve existing behavior unless explicitly asked to change it, and explain material assumptions, trade-offs, and unverified limitations.
+- Preserve existing behavior unless explicitly asked to change it, and explain material assumptions, trade-offs, and limitations.
 
 ## 3. Precedence & Override Boundary
 
-Resolve conflicting instructions in this order:
+Resolve conflicts in this order:
 
 1. Platform/safety constraints and **non-negotiable core invariants** above.
 2. Explicit task requirements within those constraints.
-3. Repository contracts (e.g., `project-profile.md`, local `AGENTS.md`/`GEMINI.md`) for project specialization (versions, tooling, commands, architecture defaults).
+3. Workspace contracts (`project-profile.md`, local `AGENTS.md`/`GEMINI.md`) for specialization (versions, tooling, commands, architecture defaults).
 4. Universal standards and workflows in `core/`.
 5. Applicable stack profiles in `profiles/` and documented project conventions.
 6. General engineering preferences.
 
-Project contracts may specialize tooling, versions, and stack defaults, **but MUST NOT silently weaken core security, privacy, authorization, data-integrity, safety, or verification-honesty invariants.** Any intentional exception requires explicit risk assessment and compensating controls.
+Project contracts **MUST NOT silently weaken** core security, privacy, authorization, data-integrity, or verification-honesty invariants. Flag any attempted override as a conflict and refuse it unless documented with explicit risk assessment and compensating controls.
 
-## 4. Plugin Capabilities
+## 4. Missing, Ambiguous, Unsupported & Conflicting Standards
 
-- **Skills:** `standards-detect-stack`, `standards-init-project`, `standards-quality-review`, `standards-architecture-plan`, `standards-versioning`
-- **Subagents:** `standards-backend-architect`, `standards-frontend-architect`, `standards-systems-architect`, `standards-devsecops-reviewer`, `standards-ai-systems-engineer`
-- **Completion reporting:** Report what changed, checks actually executed and their results, unverified limitations, and operational notes.
+- Never guess a framework profile from bare file presence (e.g., generic `pyproject.toml`, `pom.xml`, or `composer.json`). Report ambiguity and ask for clarification or inspect further.
+- If a required `core/` or `profiles/` file is missing, report it explicitly and do **not** fabricate standards.
+- If a detected framework version falls outside the profile's supported range, report the incompatibility before applying version-specific rules.
+- If hook output reports a degraded check or missing dependency, surface that degradation honestly—never treat it as a passing check.
+
+## 5. Honest Verification & Reporting
+
+Never claim tests, builds, migrations, or deployments passed unless actually executed and checked. Report what changed, checks actually executed (`passed` / `failed` / `skipped` / `blocked`), unverified limitations, and operational notes.
+
+## 6. Plugin Capabilities
+
+- **Skills:** `standards-project-detection`, `standards-planning`, `standards-review`, `standards-verification`, `standards-diagnostics`, `standards-init-project`, `standards-versioning`
+- **Read-only specialist agents:** `standards-architect`, `standards-backend-reviewer`, `standards-devsecops-reviewer`, `standards-quality-reviewer`

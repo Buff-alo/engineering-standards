@@ -1,250 +1,37 @@
 #!/usr/bin/env python3
-"""SessionStart hook: detect workspace stack and inject resolved standards paths."""
+"""SessionStart hook: read-only, deterministic stack detection and standards path injection."""
 
 from __future__ import annotations
 
 import json
 import os
 from pathlib import Path
-import re
+import shutil
 import sys
 
-from _git_state import get_git_snapshot_hash, get_state_file, load_state, save_state
+from _hook_security import (
+    emit_stderr_diagnostic,
+    is_recursive_invocation,
+    read_bounded_stdin,
+    sanitize_diagnostic,
+)
+from _stack_detector import DetectionReport, detect_stack
 from _versioning import detect_versioning, format_session_summary
 
-MAX_READ_BYTES = 256 * 1024
-
-CORE_FILES = (
-    "core/ENGINEERING.md",
-    "core/PERSONAS.md",
-    "core/WORKFLOW.md",
-    "core/QUALITY-GATES.md",
-)
-
-PROFILE_ORDER = (
-    "profiles/backend/python-backend.md",
-    "profiles/backend/java-springboot.md",
-    "profiles/backend/php-laravel.md",
-    "profiles/backend/php-laravel-11.md",
-    "profiles/frontend/react.md",
-    "profiles/frontend/nextjs.md",
-    "profiles/mobile/react-native.md",
-    "profiles/systems/rust.md",
-    "profiles/systems/tauri.md",
-    "profiles/infrastructure/devsecops.md",
-    "profiles/ai/ai-llm.md",
-)
-
-PYTHON_AI_DEPS = (
-    "openai",
-    "anthropic",
-    "google-genai",
-    "google-generativeai",
-    "langchain",
-    "llama-index",
-    "llamaindex",
-    "litellm",
-    "pydantic-ai",
-    "transformers",
-    "vllm",
-    "chromadb",
-    "qdrant-client",
-    "pinecone",
-    "pgvector",
-    "sentence-transformers",
-    "ollama",
-)
-
-JS_AI_DEPS = frozenset(
-    {
-        "openai",
-        "@anthropic-ai/sdk",
-        "@google/genai",
-        "@google/generative-ai",
-        "ai",
-        "langchain",
-        "@langchain/core",
-        "llamaindex",
-        "@modelcontextprotocol/sdk",
-    }
-)
-
-LARAVEL_11_RE = re.compile(r"^(?:v?11(?:\.|[-*]|$)|[\^~>=<]*\s*v?11(?:\.|$))")
-LARAVEL_12_PLUS_RE = re.compile(r"(?:^|[\s|,])[\^~>=<]*\s*v?(?:1[2-9]|[2-9]\d)(?:\.|$)")
-DEP_TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9._-]*")
+HOOK_NAME = "standards-session-detect"
 
 
-def safe_read_text(workspace: Path, rel_path: str) -> str | None:
-    """Read a workspace-contained file up to MAX_READ_BYTES, rejecting escaping symlinks."""
-    try:
-        resolved_ws = workspace.resolve()
-        candidate = (workspace / rel_path).resolve()
-        if not candidate.is_relative_to(resolved_ws) or not candidate.is_file():
-            return None
-        with candidate.open("rb") as fh:
-            data = fh.read(MAX_READ_BYTES + 1)
-        if len(data) > MAX_READ_BYTES:
-            return None
-        return data.decode("utf-8", errors="ignore")
-    except OSError:
-        return None
+def _emit_system_message(message: str) -> None:
+    print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": message}}]}))
 
 
-def safe_read_json(workspace: Path, rel_path: str) -> dict | None:
-    """Read and parse a JSON object file safely."""
-    text = safe_read_text(workspace, rel_path)
-    if text is None:
-        return None
-    try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError:
-        return None
-    return parsed if isinstance(parsed, dict) else None
-
-
-def safe_exists(workspace: Path, rel_path: str) -> bool:
-    """Return True if rel_path exists and resolves inside workspace."""
-    try:
-        resolved_ws = workspace.resolve()
-        candidate = (workspace / rel_path).resolve()
-        return candidate.is_relative_to(resolved_ws) and candidate.exists()
-    except OSError:
-        return False
-
-
-def has_top_level_match(workspace: Path, predicate) -> bool:
-    """Check top-level directory entries without recursing into large trees."""
-    try:
-        with os.scandir(workspace) as entries:
-            for entry in entries:
-                if predicate(entry):
-                    return True
-    except OSError:
-        return False
-    return False
-
-
-def detect_laravel_profile(workspace: Path) -> str | None:
-    """Inspect composer.json (and small composer.lock) to distinguish Laravel 11 vs. 12/13+."""
-    composer = safe_read_json(workspace, "composer.json")
-    if composer is not None:
-        require = composer.get("require")
-        if isinstance(require, dict) and "laravel/framework" in require:
-            constraint = str(require["laravel/framework"]).strip()
-            if LARAVEL_11_RE.match(constraint) and not LARAVEL_12_PLUS_RE.search(constraint):
-                return "profiles/backend/php-laravel-11.md"
-            return "profiles/backend/php-laravel.md"
-
-    lock = safe_read_json(workspace, "composer.lock")
-    if lock is not None:
-        packages = lock.get("packages")
-        if isinstance(packages, list):
-            for pkg in packages:
-                if isinstance(pkg, dict) and pkg.get("name") == "laravel/framework":
-                    version = str(pkg.get("version", "")).strip()
-                    if LARAVEL_11_RE.match(version):
-                        return "profiles/backend/php-laravel-11.md"
-                    return "profiles/backend/php-laravel.md"
-    return None
-
-
-def detect_python_ai(workspace: Path) -> bool:
-    """Check Python manifests for substantial AI/LLM dependencies."""
-    for manifest in ("pyproject.toml", "requirements.txt"):
-        text = safe_read_text(workspace, manifest)
-        if text is None:
-            continue
-        tokens = set(DEP_TOKEN_RE.findall(text.lower()))
-        if any(dep in tokens for dep in PYTHON_AI_DEPS):
-            return True
-    return False
-
-
-def detect_infra(workspace: Path) -> bool:
-    """Detect container, IaC, Kubernetes, or GitHub Actions files."""
-    infra_files = (
-        "Dockerfile",
-        "docker-compose.yml",
-        "docker-compose.yaml",
-        "compose.yml",
-        "compose.yaml",
+def _emit_degraded(code: str, summary: str) -> None:
+    safe_summary = sanitize_diagnostic(summary, 240)
+    emit_stderr_diagnostic(HOOK_NAME, "WARN", code, safe_summary)
+    _emit_system_message(
+        f"Engineering Standards SessionStart hook degraded ({code}): {safe_summary}. "
+        "Do not assume standards or checks were verified; run standards-diagnostics."
     )
-    if any(safe_exists(workspace, name) for name in infra_files):
-        return True
-    if has_top_level_match(workspace, lambda e: e.name.endswith(".tf") and e.is_file(follow_symlinks=False)):
-        return True
-    k8s_dir = workspace / "k8s"
-    if safe_exists(workspace, "k8s") and k8s_dir.is_dir():
-        return True
-    workflows_dir = workspace / ".github" / "workflows"
-    if safe_exists(workspace, ".github/workflows") and workflows_dir.is_dir():
-        return has_top_level_match(
-            workflows_dir,
-            lambda e: e.name.endswith((".yml", ".yaml")) and e.is_file(follow_symlinks=False),
-        )
-    return False
-
-
-def detect_profiles(workspace: Path) -> list[str]:
-    """Return matched profile paths (with companions) in canonical order."""
-    matched: set[str] = set()
-
-    if any(safe_exists(workspace, f) for f in ("pyproject.toml", "uv.lock", "requirements.txt")):
-        matched.add("profiles/backend/python-backend.md")
-        if detect_python_ai(workspace):
-            matched.add("profiles/ai/ai-llm.md")
-
-    if any(safe_exists(workspace, f) for f in ("pom.xml", "build.gradle", "build.gradle.kts")):
-        matched.add("profiles/backend/java-springboot.md")
-
-    laravel_profile = detect_laravel_profile(workspace)
-    if laravel_profile is not None:
-        matched.add(laravel_profile)
-
-    if any(safe_exists(workspace, f) for f in ("Cargo.toml", "Cargo.lock")):
-        matched.add("profiles/systems/rust.md")
-
-    if safe_exists(workspace, "tauri.conf.json") or safe_exists(workspace, "src-tauri/tauri.conf.json"):
-        matched.update(
-            {
-                "profiles/systems/tauri.md",
-                "profiles/systems/rust.md",
-                "profiles/frontend/react.md",
-            }
-        )
-
-    pkg = safe_read_json(workspace, "package.json")
-    if pkg is not None:
-        deps: dict = {}
-        for section in ("dependencies", "devDependencies"):
-            block = pkg.get(section)
-            if isinstance(block, dict):
-                deps.update(block)
-        if "next" in deps:
-            matched.update({"profiles/frontend/nextjs.md", "profiles/frontend/react.md"})
-        if "react-native" in deps or "expo" in deps:
-            matched.add("profiles/mobile/react-native.md")
-        if "react" in deps:
-            matched.add("profiles/frontend/react.md")
-        if "@tauri-apps/api" in deps or "@tauri-apps/cli" in deps:
-            matched.update(
-                {
-                    "profiles/systems/tauri.md",
-                    "profiles/systems/rust.md",
-                    "profiles/frontend/react.md",
-                }
-            )
-        if any(dep in deps for dep in JS_AI_DEPS):
-            matched.add("profiles/ai/ai-llm.md")
-
-    app_json = safe_read_json(workspace, "app.json")
-    if app_json is not None and "expo" in app_json:
-        matched.add("profiles/mobile/react-native.md")
-
-    if detect_infra(workspace):
-        matched.add("profiles/infrastructure/devsecops.md")
-
-    return [p for p in PROFILE_ORDER if p in matched]
 
 
 def resolve_workspace(payload: dict) -> Path | None:
@@ -264,98 +51,170 @@ def resolve_workspace(payload: dict) -> Path | None:
     return None
 
 
-def resolve_plugin_root() -> Path:
+def resolve_plugin_root() -> tuple[Path, str | None]:
     """Resolve plugin root via PLUGIN_ROOT env var or script parent directory."""
     env_root = os.environ.get("PLUGIN_ROOT")
     if env_root:
         candidate = Path(env_root)
         if candidate.is_dir():
-            return candidate.resolve()
-    return Path(__file__).resolve().parent.parent
+            return candidate.resolve(), None
+        return Path(__file__).resolve().parent.parent, "INVALID_PLUGIN_ROOT"
+    return Path(__file__).resolve().parent.parent, None
 
 
-def build_message(plugin_root: Path, workspace: Path, profiles: list[str]) -> str:
-    """Format a concise SessionStart instruction pointing to canonical files."""
+def build_message(
+    report: DetectionReport,
+    workspace: Path,
+    plugin_root: Path,
+    degradations: list[str],
+) -> str:
+    """Format a concise SessionStart message pointing to canonical files and findings."""
     lines = [
-        "Engineering Standards plugin active. Read these canonical files before substantive design, implementation, or review work:",
+        "Engineering Standards plugin active (read-only SessionStart). Read these canonical files before substantive design, implementation, or review work:",
         "",
         "Core standards:",
     ]
-    for rel in CORE_FILES:
-        target = plugin_root / rel
-        if target.is_file():
-            lines.append(f"- {target}")
+    for rel, status in report.core_files.items():
+        if status == "present":
+            lines.append(f"- {plugin_root / rel}")
+        else:
+            lines.append(f"- MISSING: {rel}")
 
-    existing_profiles = [plugin_root / rel for rel in profiles if (plugin_root / rel).is_file()]
+    if report.selected_persona:
+        lines.append("")
+        lines.append(f"Primary persona: {report.selected_persona} ({report.persona_status})")
+    elif report.persona_status == "ambiguous":
+        lines.append("")
+        lines.append("Primary persona: ambiguous (multiple domains detected; select based on task).")
+
     lines.append("")
-    if existing_profiles:
+    if report.selected_profiles:
         lines.append("Detected stack profiles (including companions):")
-        for target in existing_profiles:
-            lines.append(f"- {target}")
+        for rel in report.selected_profiles:
+            if rel in report.missing_profiles:
+                lines.append(f"- MISSING: {rel} (do not fabricate standards)")
+            else:
+                lines.append(f"- {plugin_root / rel}")
     else:
         lines.append(
-            "No stack profiles auto-detected at workspace root. Run the standards-detect-stack skill if inspecting a subdirectory or monorepo."
+            "No stack profiles auto-detected at workspace root. Run standards-project-detection for subdirectories, monorepos, or ambiguous stacks."
         )
 
-    if safe_exists(workspace, "project-profile.md"):
+    if report.missing_profiles:
+        missing_unlisted = [p for p in report.missing_profiles if p not in report.selected_profiles]
+        if missing_unlisted:
+            lines.append("")
+            lines.append("Missing referenced profiles (do not fabricate):")
+            for rel in missing_unlisted:
+                lines.append(f"- {rel}")
+
+    if report.companion_resolution:
         lines.append("")
-        lines.append(f"Workspace project contract detected: {workspace / 'project-profile.md'}")
+        lines.append("Companion resolution:")
+        for comp, owners in report.companion_resolution.items():
+            lines.append(f"- {comp} <- required by {', '.join(owners)}")
+
+    if report.ambiguities:
+        lines.append("")
+        lines.append("Ambiguous manifests (no framework profile guessed):")
+        for amb in report.ambiguities:
+            lines.append(f"- [{amb.code}] {amb.manifest}")
+
+    if report.unsupported_versions:
+        lines.append("")
+        lines.append("Unsupported framework versions detected:")
+        for inc in report.unsupported_versions:
+            lines.append(f"- {inc.framework} {inc.detected_version} (supported: {inc.supported_range})")
+
+    if report.conflicts:
+        lines.append("")
+        lines.append("Conflicts detected (apply core/WORKFLOW.md Section 1.4 precedence):")
+        for conf in report.conflicts:
+            lines.append(f"- [{conf.severity.upper()}] {conf.code}: {conf.message}")
+
+    if report.project_profile_path:
+        lines.append("")
+        lines.append(f"Workspace project contract detected: {report.project_profile_path}")
         lines.append("Apply core/WORKFLOW.md Section 1.4 precedence and override boundaries.")
 
-    try:
-        version_report = detect_versioning(workspace)
+    if report.warnings:
         lines.append("")
-        lines.append(format_session_summary(version_report))
-    except Exception:
-        pass
+        lines.append("Warnings:")
+        for warn in report.warnings[:5]:
+            lines.append(f"- {sanitize_diagnostic(warn, 180)}")
+
+    if (workspace / ".git").exists() and shutil.which("git") is None:
+        degradations.append("git binary unavailable; versioning metadata skipped")
+        emit_stderr_diagnostic(HOOK_NAME, "WARN", "MISSING_DEPENDENCY", "git binary not found in PATH.")
+    else:
+        try:
+            version_report = detect_versioning(workspace)
+            lines.append("")
+            lines.append(format_session_summary(version_report))
+        except Exception:
+            degradations.append("versioning inspection failed")
+            emit_stderr_diagnostic(HOOK_NAME, "WARN", "VERSIONING_ERROR", "detect_versioning failed.")
+
+    if degradations:
+        lines.append("")
+        lines.append(
+            "Degraded checks: "
+            + "; ".join(degradations)
+            + ". Run standards-diagnostics for details; do not assume checks passed."
+        )
 
     return "\n".join(lines)
 
 
-def record_session_baseline(payload: dict, workspace: Path) -> None:
-    """Snapshot the workspace git state at SessionStart so Stop ignores pre-existing diffs."""
-    state_file = get_state_file(payload.get("artifactDirectoryPath"))
-    if state_file is None:
-        return
-    snapshot = get_git_snapshot_hash(workspace)
-    if snapshot is None:
-        return
-    conv_id = str(payload.get("conversationId") or "default")
-    try:
-        state = load_state(state_file)
-        existing = state.get(conv_id) or {"baseline": None, "reminded": None, "mutated": False}
-        if existing.get("baseline") is None:
-            existing["baseline"] = snapshot
-            if existing.get("mutated") is None:
-                existing["mutated"] = False
-            state[conv_id] = existing
-            save_state(state_file, state)
-    except OSError:
-        return
-
-
 def main() -> int:
+    if is_recursive_invocation():
+        emit_stderr_diagnostic(HOOK_NAME, "INFO", "RECURSION_GUARD", "Skipped recursive hook invocation.")
+        print("{}")
+        return 0
+
     try:
-        raw = sys.stdin.read()
-        payload = json.loads(raw) if raw.strip() else {}
+        raw, stdin_err = read_bounded_stdin()
+        if stdin_err is not None or raw is None:
+            _emit_degraded(stdin_err or "STDIN_ERROR", "Could not read hook stdin payload.")
+            return 0
+
+        if raw.strip():
+            try:
+                payload = json.loads(raw)
+            except json.JSONDecodeError:
+                _emit_degraded("INVALID_JSON", "Malformed JSON received on SessionStart stdin.")
+                return 0
+        else:
+            payload = {}
+
         if not isinstance(payload, dict):
-            print("{}")
+            _emit_degraded("INVALID_PAYLOAD_TYPE", "SessionStart stdin payload must be a JSON object.")
             return 0
 
         workspace = resolve_workspace(payload)
         if workspace is None:
-            print("{}")
+            _emit_degraded("MISSING_WORKSPACE", "No valid workspace directory provided in SessionStart payload.")
             return 0
 
-        record_session_baseline(payload, workspace)
-        plugin_root = resolve_plugin_root()
-        profiles = detect_profiles(workspace)
-        message = build_message(plugin_root, workspace, profiles)
-        result = {"injectSteps": [{"systemMessage": {"systemMessage": message}}]}
-        print(json.dumps(result))
+        plugin_root, root_err = resolve_plugin_root()
+        degradations: list[str] = []
+        if root_err is not None:
+            degradations.append("PLUGIN_ROOT invalid; fell back to script parent directory")
+            emit_stderr_diagnostic(HOOK_NAME, "WARN", root_err, "PLUGIN_ROOT did not point to an existing directory.")
+
+        report = detect_stack(workspace, plugin_root, scan_depth=0)
+        if report.missing_core:
+            degradations.append(f"missing core file(s): {', '.join(report.missing_core)}")
+            emit_stderr_diagnostic(HOOK_NAME, "WARN", "MISSING_CORE_FILE", f"Missing {len(report.missing_core)} core file(s).")
+        if report.missing_profiles:
+            degradations.append(f"missing profile file(s): {', '.join(report.missing_profiles)}")
+            emit_stderr_diagnostic(HOOK_NAME, "WARN", "MISSING_PROFILE_FILE", f"Missing {len(report.missing_profiles)} profile file(s).")
+
+        message = build_message(report, workspace, plugin_root, degradations)
+        _emit_system_message(message)
         return 0
     except Exception:
-        print("{}")
+        _emit_degraded("INTERNAL_ERROR", "Unexpected internal error during SessionStart detection.")
         return 0
 
 
